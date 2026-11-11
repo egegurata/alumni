@@ -20,9 +20,13 @@ A full-stack **Alumni Tracking System** built week by week for the **Web Program
 The **Alumni Tracking System** connects university graduates (`isAlumni: true`) and current students (`isAlumni: false`) in a unified platform. It provides:
 1. **Alumni & Student Directory (`users`):** Full CRUD management of member profiles (`name`, `email`, `department`, `graduationYear`, `isAlumni`, `company`, `jobTitle`) via both RESTful JSON APIs (`/api/users`) and Server-Side Rendered HTML views (`/users`).
 2. **University & Career Bulletins (`announcements`):** Full CRUD management of institutional notices, career fairs, and homecoming events (`/api/announcements` and `/announcements`).
-3. **Alumni Job Postings (`job_postings` — One-to-Many):** Graduates publish job and internship opportunities linked to their user profile (`users.id -> job_postings.user_id`), accessible via nested routes (`/api/users/:id/jobs`), included inside user lookups (`GET /api/users/:id` via `LEFT JOIN`), and managed via `/api/jobs` and `/jobs`.
+3. **Alumni Job Postings (`job_postings` — One-to-Many):** Graduates publish job and internship opportunities linked to their user profile (`users.id -> job_postings.user_id`), accessible via nested routes (`/api/users/:id/jobs`), included inside user lookups (`GET /api/users/:id` via `LEFT JOIN`), and managed via `/api/jobs` and `/jobs`. Enforces `JobPosting` rules defined in [`ddd.md`](./ddd.md) (`title` required & max 120 chars, `company` required, `city` and `description` optional).
 4. **Candidate Job Applications (`applications` — Many-to-Many Join Table):** Users apply to job postings through the `applications` join table (`POST /api/jobs/:id/applications`), enforcing foreign key existence (`404 Not Found`) and composite uniqueness `UNIQUE (user_id, job_posting_id)` (`409 Conflict` on duplicate application).
-5. **Interactive API Documentation:** Live OpenAPI 3.0 Swagger UI served at [`/api/swagger`](http://localhost:3000/api/swagger).
+5. **Middleware Pipeline & Error Guardians (Week 07):**
+   - **Terminal Logger Middleware:** Logs every request with timestamp, method, route, status/response type, and duration (`12:20:30 POST /api/users 201 json 18ms`).
+   - **404 Guardian Middleware:** Returns `404` JSON errors with a diagnostic `reason` for API requests, and redirects (`302`) invalid browser requests to the generic [`/404`](./public/404.html) page.
+   - **5xx Guardian Middleware & Persistent Error Logs:** Catches unexpected server errors (`500–599`) and malformed JSON payloads (`400`), appends full error telemetry to [`logs/error.logs`](./logs/error.logs), and returns safe client responses with `reason`.
+6. **Interactive API Documentation:** Live OpenAPI 3.0 Swagger UI served at [`/api/swagger`](http://localhost:3000/api/swagger).
 
 ---
 
@@ -37,53 +41,66 @@ In Week 01, we selected our back-end language/runtime and database management sy
 
 ---
 
-## 📐 Core Repository Rules (Week 05 & Week 06)
+## 📐 Core Repository Rules (Weeks 05–07)
 
-1. **[`ddd.md`](./ddd.md) is the Source of Truth:** Every table, column, type, key, relation, delete rule (`ON DELETE CASCADE`), and volume is designed first in [`ddd.md`](./ddd.md) before any code or SQL is written.
+1. **[`ddd.md`](./ddd.md) is the Source of Truth:** Every table, column, type, domain rule (`JobPosting` max 120-char `title`, optional `city` and `description`), key, relation, delete rule (`ON DELETE CASCADE`), and volume is designed first in [`ddd.md`](./ddd.md) before any code or SQL is written.
 2. **Tables Change Only Through Migrations:** Never alter database tables manually. Every schema addition travels as a numbered SQL file inside [`migrations/`](./migrations) and is applied via `npm run migrate`. Never edit an old migration that has already run; add a new migration file instead.
 3. **`.env` Never Goes to GitHub:** Local secrets and passwords live in `.env` (which is ignored by [`.gitignore`](./.gitignore) and [`.dockerignore`](./.dockerignore)). Only [`.env.example`](./.env.example) (with the exact same keys and placeholder values) is committed to the repository.
 4. **One Command Target:** The entire system (Node.js app + PostgreSQL 16 + persistent `pgdata` volume + migrations + seed data) comes up with a single command: `docker compose up`.
 
 ---
 
-## 🏛️ Architecture (MVC — Three Jobs, Three Places)
+## 🏛️ Architecture (MVC + Guardian Middleware Pipeline)
 
-To prevent spaghetti code, the codebase strictly follows the **Model–View–Controller (MVC)** pattern. Same data, two views (JSON for programs, HTML tables for people), one shared Model:
+To prevent spaghetti code, the codebase strictly follows the **Model–View–Controller (MVC)** pattern wrapped by a **Middleware & Guardian Pipeline**:
 
 ```mermaid
 flowchart LR
-    Client["Browser / Postman"] --> Routes["routes/ (Method + Path)"]
+    Client["Browser / Postman"] --> Logger["middleware/loggerMiddleware.js"]
+    Logger --> Routes["routes/ (Method + Path)"]
     Routes --> ApiCtrl["controllers/Api*Controller.js (JSON)"]
     Routes --> WebCtrl["controllers/*Controller.js (HTML)"]
+    Routes -->|"No route match"| G404["middleware/notFoundGuardian.js (404 + reason / redirect /404)"]
     ApiCtrl -->|"async / await"| Models["models/*.js (Data, Rules & SQL)"]
     WebCtrl -->|"async / await"| Models
+    ApiCtrl -->|"next(err)"| G5XX["middleware/serverErrorGuardian.js (5xx Guardian)"]
+    WebCtrl -->|"next(err)"| G5XX
+    G404 --> ErrorLog[("logs/error.logs")]
+    G5XX --> ErrorLog
     Models -->|"pg.Pool (SQL)"| DB[("PostgreSQL 16 (pgdata volume)")]
     WebCtrl --> Views["views/*View.js (HTML Templates)"]
 ```
 
-### Folders and Files (One Sentence Each — Week 04 Requirement)
+### Folders and Files (One Sentence Each — Week 04 & Week 07 Requirement)
 
-- **[`index.js`](./index.js):** Application entry point that configures Express middleware, static files, the HTML view engine, Swagger UI (`/api/swagger`), Week 02 utility routes (`/hello`, `/sum/:a/:b`), `/api/health`, and mounts all MVC routers.
-- **[`ddd.md`](./ddd.md):** The Database Design Document serving as the single source of truth for all tables, fields, data types, foreign keys, unique constraints, delete rules (`CASCADE`), and Docker volume configuration.
+- **[`index.js`](./index.js):** Application entry point that mounts `loggerMiddleware`, body parsers, static assets, the HTML view engine, Swagger UI (`/api/swagger`), `/404`, Week 02 utility routes, all MVC routers, `notFoundGuardian`, and `serverErrorGuardian`.
+- **[`ddd.md`](./ddd.md):** The Database Design Document serving as the single source of truth for all tables, fields, domain validation rules (`JobPosting`), foreign keys, unique constraints, delete rules (`CASCADE`), and Guardian middleware rules.
 - **[`swagger.json`](./swagger.json):** OpenAPI 3.0 specification describing every REST endpoint, path parameter, request body schema, and HTTP status code served at `/api/swagger`.
 - **[`docker-compose.yml`](./docker-compose.yml):** Multi-container Docker orchestration defining the `web` (Node.js) and `db` (PostgreSQL 16) services along with the persistent `pgdata` named volume.
 - **[`Dockerfile`](./Dockerfile):** Container build recipe for the Node.js application that installs dependencies and runs migrations, seeding, and the Express server on startup.
 - **[`.env.example`](./.env.example):** Committed environment variable template listing all required configuration keys without exposing real passwords.
+- **`middleware/` & `logs/` (Week 07 Request Telemetry & Error Guardians):**
+  - **[`middleware/loggerMiddleware.js`](./middleware/loggerMiddleware.js):** Logs every incoming HTTP request on completion to the terminal (`12:20:30 POST /api/users 201 json 18ms`) and records `4xx`/`5xx` events to `logs/error.logs`.
+  - **[`middleware/notFoundGuardian.js`](./middleware/notFoundGuardian.js):** 404 Guardian Middleware that returns `404` JSON responses with a diagnostic `reason` for API clients and redirects (`302`) invalid browser requests to `/404`.
+  - **[`middleware/serverErrorGuardian.js`](./middleware/serverErrorGuardian.js):** 5xx Guardian Middleware (`(err, req, res, next)`) that catches malformed JSON bodies (`400`) and unexpected `5xx` server errors, logs stack traces to `logs/error.logs`, and returns safe error responses with `reason`.
+  - **[`middleware/fileLogger.js`](./middleware/fileLogger.js):** File-logging utility that automatically creates the `logs/` directory and appends timestamped error records to `logs/error.logs`.
+  - **[`middleware/index.js`](./middleware/index.js):** Central export module aggregating `loggerMiddleware`, `notFoundGuardian`, `serverErrorGuardian`, and file-logging helpers.
+  - **[`logs/error.logs`](./logs/error.logs):** Persistent error log file storing timestamped `4xx` and `5xx` Guardian diagnostics and stack traces.
 - **`models/` (Data, Validation Rules & Database Queries):**
   - **[`models/db.js`](./models/db.js):** Centralized PostgreSQL connection pool (`pg.Pool`) that reads environment variables and manages database connections.
   - **[`models/User.js`](./models/User.js):** Holds user data, enforces the mandatory/unique email rule, maintains the monotonically increasing ID counter, and executes SQL queries including the `LEFT JOIN` for a user's job postings.
   - **[`models/Announcement.js`](./models/Announcement.js):** Manages institutional announcement records, validates required fields, and executes CRUD queries against the `announcements` table.
-  - **[`models/JobPosting.js`](./models/JobPosting.js):** Manages job posting records (`job_postings`), verifies foreign key ownership (`user_id -> users.id`), and supports filtering and cascade cleanup.
+  - **[`models/JobPosting.js`](./models/JobPosting.js):** Manages job posting records (`job_postings`), enforces `ddd.md` rules (`title` required & max 120 chars, `company` required, `city` and `description` optional), verifies foreign key ownership (`user_id -> users.id`), and supports cascade cleanup.
   - **[`models/Application.js`](./models/Application.js):** Manages the `applications` many-to-many join table, verifying user and job existence (`404`) and enforcing the `UNIQUE (user_id, job_posting_id)` rule (`409 Conflict`).
   - **[`models/index.js`](./models/index.js):** Aggregates and exports all domain models and the database connection pool from a single module.
 - **`controllers/` (Request Handling & HTTP Status Decisions):**
-  - **[`controllers/ApiUserController.js`](./controllers/ApiUserController.js):** Handles JSON API requests for `/api/users`, translating model results and validation/conflict errors into semantic HTTP status codes (`200`, `201`, `204`, `400`, `404`, `409`).
+  - **[`controllers/ApiUserController.js`](./controllers/ApiUserController.js):** Handles JSON API requests for `/api/users`, translating model results and validation/conflict errors into semantic HTTP status codes (`200`, `201`, `204`, `400`, `404`, `409`) with diagnostic `reason` fields.
   - **[`controllers/UserController.js`](./controllers/UserController.js):** Handles browser requests for `/users`, rendering HTML directory tables, edit forms, and individual user profile pages with their job postings.
-  - **[`controllers/ApiAnnouncementController.js`](./controllers/ApiAnnouncementController.js):** Handles JSON CRUD requests for `/api/announcements` with proper status codes.
+  - **[`controllers/ApiAnnouncementController.js`](./controllers/ApiAnnouncementController.js):** Handles JSON CRUD requests for `/api/announcements` with proper status codes and `reason` diagnostics.
   - **[`controllers/AnnouncementController.js`](./controllers/AnnouncementController.js):** Handles browser requests for `/announcements`, rendering the HTML management interface and forms.
   - **[`controllers/ApiJobPostingController.js`](./controllers/ApiJobPostingController.js):** Handles JSON requests for both direct (`/api/jobs`) and nested (`/api/users/:id/jobs`) job posting routes.
   - **[`controllers/JobPostingController.js`](./controllers/JobPostingController.js):** Handles browser requests for `/jobs` and `/users/:id/jobs`, rendering the career board and job detail pages.
-  - **[`controllers/ApiApplicationController.js`](./controllers/ApiApplicationController.js):** Handles JSON requests for `/api/jobs/:id/applications`, `/api/users/:id/applications`, and `/api/applications`, returning `201`, `404`, or `409`.
+  - **[`controllers/ApiApplicationController.js`](./controllers/ApiApplicationController.js):** Handles JSON requests for `/api/jobs/:id/applications`, `/api/users/:id/applications`, and `/api/applications`, returning `201`, `404`, or `409` with `reason`.
   - **[`controllers/ApplicationController.js`](./controllers/ApplicationController.js):** Handles browser requests for `/applications`, rendering candidate submission lists and status update forms.
 - **`routes/` (The Table of Contents — Method + Path Mapping Only):**
   - **[`routes/apiUser.js`](./routes/apiUser.js):** Maps `/api/users` endpoints to `ApiUserController` and mounts nested `/:userId/jobs` and `/:userId/applications` routers.
@@ -100,18 +117,50 @@ flowchart LR
   - **[`views/AnnouncementView.js`](./views/AnnouncementView.js):** Turns announcement data into HTML pages (`announcements.html`, `announcementDetail.html`, `announcementEdit.html`).
   - **[`views/JobPostingView.js`](./views/JobPostingView.js):** Turns job posting data and applicant lists into HTML pages (`jobs.html`, `jobDetail.html`, `jobEdit.html`).
   - **[`views/ApplicationView.js`](./views/ApplicationView.js):** Turns application records into HTML pages (`applications.html`, `applicationDetail.html`).
+  - **[`views/NotFoundView.js`](./views/NotFoundView.js):** Renders the generic 404 Guardian page (`views/404.html`) showing the requested route and diagnostic `reason`.
   - **[`public/index.html`](./public/index.html):** Static home page dashboard served at `GET /`.
   - **[`public/about.html`](./public/about.html):** Static sub-page describing the project and architecture served at `GET /about`.
+  - **[`public/404.html`](./public/404.html):** Generic 404 page target served when invalid web routes are redirected to `/404`.
 - **`migrations/`, `factories/`, `scripts/` & `test/`:**
   - **[`migrations/001_create_users_and_announcements.sql`](./migrations/001_create_users_and_announcements.sql):** First SQL migration creating the `users` and `announcements` tables, indexes, and `updated_at` triggers.
   - **[`migrations/002_create_job_postings_and_applications.sql`](./migrations/002_create_job_postings_and_applications.sql):** Second SQL migration creating the `job_postings` and `applications` tables with foreign keys (`ON DELETE CASCADE`) and `UNIQUE (user_id, job_posting_id)`.
+  - **[`migrations/003_update_job_postings_rules.sql`](./migrations/003_update_job_postings_rules.sql):** Third SQL migration adding optional `city` and `description` rules and enforcing `VARCHAR(120)` (`1..120` chars) on `job_postings.title`.
   - **[`factories/UserFactory.js`](./factories/UserFactory.js):** Generates realistic alumni and student records for seeding and testing.
   - **[`factories/AnnouncementFactory.js`](./factories/AnnouncementFactory.js):** Generates realistic announcement records across valid categories.
   - **[`factories/JobPostingFactory.js`](./factories/JobPostingFactory.js):** Generates realistic job postings linked to existing users.
   - **[`factories/ApplicationFactory.js`](./factories/ApplicationFactory.js):** Generates realistic job applications linking users and job postings.
   - **[`scripts/migrate.js`](./scripts/migrate.js):** Migration runner (`npm run migrate`) that applies pending SQL migrations in alphabetical order.
   - **[`scripts/seed.js`](./scripts/seed.js):** Idempotent database seeder (`npm run seed`) that truncates tables in child-to-parent order, resets ID sequences (`RESTART IDENTITY`), and populates fresh rows.
-  - **[`test/`](./test):** Automated test suite using Node's native test runner (`npm test`) verifying every Week 02–06 requirement.
+  - **[`test/`](./test):** Automated test suite using Node's native test runner (`npm test`) verifying every Week 02–07 requirement.
+
+---
+
+## 🛡️ Week 07: Logger Middleware, Error Guardians & Invalid Postman Requests
+
+### 1. Terminal Logger Middleware (`middleware/loggerMiddleware.js`)
+Every HTTP request is logged to the terminal on response completion in the format:
+```text
+time     method route                          status res.type duration
+12:20:30 POST   /api/users                     201    json     18ms
+12:20:31 POST   /api/users/1/jobs              400    json     4ms
+12:20:32 GET    /api/unknown-route             404    json     2ms
+12:20:35 GET    /invalid-page                  302    redirect 1ms
+12:20:35 GET    /404?path=%2Finvalid-page...   404    html     3ms
+```
+
+### 2. Invalid Requests Tested on Postman (Task 1 & Task 2)
+| Postman Test Case | Request | Expected Status & Guardian Response |
+| :--- | :--- | :--- |
+| **Missing `JobPosting.title`** | `POST /api/users/1/jobs` with `{ "company": "Acme" }` | `400 Bad Request` (`reason`: `title is required`) |
+| **`JobPosting.title` > 120 chars** | `POST /api/users/1/jobs` with 121-char `title` | `400 Bad Request` (`reason`: `title exceeds the maximum allowed length of 120 characters`) |
+| **Missing `JobPosting.company`** | `POST /api/users/1/jobs` with `{ "title": "Backend Dev" }` | `400 Bad Request` (`reason`: `company is required`) |
+| **Optional `city` & `description`** | `POST /api/users/1/jobs` with `{ "title": "SWE", "company": "Acme" }` | `201 Created` (`city: null`, `description: null`) |
+| **Malformed JSON Syntax** | `POST /api/users` with `{"name": "Broken"` | `400 Bad Request` caught by `serverErrorGuardian` (`400_BAD_JSON`) |
+| **Unknown API Route** | `GET /api/nonexistent` | `404 Not Found` JSON with `reason` from `notFoundGuardian` |
+| **Missing `:id` on DELETE** | `DELETE /api/users` | `404 Not Found` JSON with `reason` explaining `:id` is required |
+| **Singular Noun Typo** | `GET /api/user` | `404 Not Found` JSON with `reason` suggesting `/api/users` |
+| **Invalid Browser URL** | `GET /this-page-does-not-exist` | `302 Redirect` ➔ `/404?path=...&reason=...` (renders `404.html` with status `404`) |
+| **Simulated 5xx Crash** | `GET /api/error-test` | `500 Internal Server Error` with `reason`, logged to `logs/error.logs` |
 
 ---
 
@@ -168,6 +217,7 @@ npm start
 The server will be live at **`http://localhost:3000`**:
 - **Home Page:** [http://localhost:3000/](http://localhost:3000/)
 - **About Page:** [http://localhost:3000/about](http://localhost:3000/about)
+- **Generic 404 Page:** [http://localhost:3000/404](http://localhost:3000/404)
 - **Users & Alumni Web UI:** [http://localhost:3000/users](http://localhost:3000/users)
 - **Announcements Web UI:** [http://localhost:3000/announcements](http://localhost:3000/announcements)
 - **Job Postings Web UI:** [http://localhost:3000/jobs](http://localhost:3000/jobs)
@@ -176,7 +226,7 @@ The server will be live at **`http://localhost:3000`**:
 
 ---
 
-## 🔌 Complete Route & API Reference (Weeks 02–06)
+## 🔌 Complete Route & API Reference (Weeks 02–07)
 
 | Week | Method & Path | Description | Status Codes |
 | :---: | :--- | :--- | :--- |
@@ -197,12 +247,14 @@ The server will be live at **`http://localhost:3000`**:
 | **W06** | `GET /users/:id` | HTML profile page for one user with their job postings | `200 OK`, `404 Not Found` |
 | **W04–05**| `GET / POST / PATCH / DELETE /api/announcements` | Full REST CRUD for announcements | `200`, `201`, `204`, `400`, `404` |
 | **W04** | `GET / POST /announcements` | HTML interface for managing announcements | `200 OK`, `302 Redirect` |
-| **W06** | `GET /api/users/:id/jobs` | Nested route: lists job postings of user `:id` | `200 OK`, `404 Not Found` |
-| **W06** | `POST /api/users/:id/jobs` | Nested route: creates job posting for user `:id` | `201 Created`, `400`, `404 Not Found` |
-| **W06** | `GET / POST / PATCH / DELETE /api/jobs` | Direct REST CRUD for job postings | `200`, `201`, `204`, `400`, `404` |
+| **W06–07**| `GET /api/users/:id/jobs` | Nested route: lists job postings of user `:id` | `200 OK`, `404 Not Found` |
+| **W06–07**| `POST /api/users/:id/jobs` | Nested route: creates job posting (`title` <= 120 chars, `company` req, `city`/`description` op) | `201 Created`, `400`, `404 Not Found` |
+| **W06–07**| `GET / POST / PATCH / DELETE /api/jobs` | Direct REST CRUD for job postings | `200`, `201`, `204`, `400`, `404` |
 | **W06** | `POST /api/jobs/:id/applications` | Apply to job (`201`, `409` second time, `404` no job/user) | `201 Created`, `400`, `404`, `409 Conflict` |
 | **W06** | `GET /api/jobs/:id/applications` | Lists all applicants/applications for job `:id` | `200 OK`, `404 Not Found` |
 | **W06** | `GET /api/users/:id/applications` | Lists all applications submitted by user `:id` | `200 OK`, `404 Not Found` |
+| **W07** | `GET /404` | Generic 404 Guardian page (redirect target for invalid web routes) | `404 Not Found` |
+| **W07** | `GET /api/error-test` | Diagnostic endpoint triggering `serverErrorGuardian` (`5xx`) | `500 Internal Server Error` |
 
 ---
 

@@ -72,13 +72,18 @@ class JobPostingFactory {
         : (overrides.userId !== undefined ? overrides.userId : (overrides.postedBy !== undefined ? overrides.postedBy : 2))
     );
 
+    const resolvedCity = overrides.city !== undefined
+      ? overrides.city
+      : (overrides.location !== undefined ? overrides.location : base.location);
+
     return {
       user_id: userId,
       userId,
       postedBy: userId,
-      title: overrides.title || base.title,
+      title: String(overrides.title || base.title).slice(0, 120),
       company: overrides.company || base.company,
-      location: overrides.location || base.location,
+      city: resolvedCity,
+      location: overrides.location || resolvedCity,
       jobType: overrides.jobType || base.jobType,
       description: overrides.description !== undefined ? overrides.description : base.description,
       requirements: overrides.requirements !== undefined ? overrides.requirements : base.requirements,
@@ -101,17 +106,18 @@ class JobPostingFactory {
     const data = this.create(overrides);
     const res = await client.query(
       `INSERT INTO job_postings (
-         user_id, title, company, location, job_type, description,
+         user_id, title, company, city, location, job_type, description,
          requirements, salary, contact_email, status, application_deadline
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-       RETURNING id, user_id, title, company, location, job_type AS "jobType",
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       RETURNING id, user_id, title, company, city, location, job_type AS "jobType",
                  description, requirements, salary, contact_email AS "contactEmail",
                  status, application_deadline AS "applicationDeadline", created_at, updated_at;`,
       [
         data.user_id,
         data.title,
         data.company,
+        data.city,
         data.location,
         data.jobType,
         data.description,

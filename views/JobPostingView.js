@@ -112,16 +112,20 @@ class JobPostingView {
               </select>
             </div>
             <div>
-              <label>Job Title *</label>
-              <input type="text" name="title" required placeholder="e.g. Junior Backend Developer" />
+              <label>Job Title * (max 120 chars)</label>
+              <input type="text" name="title" maxlength="120" required placeholder="e.g. Junior Backend Developer" />
             </div>
             <div>
               <label>Company *</label>
               <input type="text" name="company" required placeholder="e.g. TechNova Cloud" />
             </div>
             <div>
-              <label>Location</label>
-              <input type="text" name="location" value="Istanbul (Hybrid)" />
+              <label>City (optional)</label>
+              <input type="text" name="city" placeholder="e.g. Istanbul (Hybrid)" />
+            </div>
+            <div>
+              <label>Description (optional)</label>
+              <input type="text" name="description" placeholder="Optional role summary" />
             </div>
             <div>
               <label>Job Type</label>

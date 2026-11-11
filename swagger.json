@@ -473,11 +473,12 @@
         "required": ["title", "company"],
         "properties": {
           "user_id": { "type": "integer", "example": 2 },
-          "title": { "type": "string", "example": "Junior Backend Developer" },
-          "company": { "type": "string", "example": "TechNova Cloud" },
-          "location": { "type": "string", "example": "Istanbul (Hybrid)" },
+          "title": { "type": "string", "maxLength": 120, "description": "Required job title (max 120 characters)", "example": "Junior Backend Developer" },
+          "company": { "type": "string", "description": "Required company name", "example": "TechNova Cloud" },
+          "city": { "type": "string", "nullable": true, "description": "Optional city", "example": "Istanbul" },
+          "location": { "type": "string", "nullable": true, "example": "Istanbul (Hybrid)" },
           "jobType": { "type": "string", "example": "Full-time" },
-          "description": { "type": "string", "example": "Build RESTful APIs with Node.js and PostgreSQL." }
+          "description": { "type": "string", "nullable": true, "description": "Optional job description", "example": "Build RESTful APIs with Node.js and PostgreSQL." }
         }
       },
       "ApplicationInput": {

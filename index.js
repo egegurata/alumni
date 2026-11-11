@@ -1,7 +1,7 @@
 /**
  * Alumni Tracking System — Application Entry Point (index.js)
  * Built by Ege Gürkan Atalay (Department of MIS, Istanbul University)
- * Weeks 01–06
+ * Weeks 01–07
  */
 
 const fs = require('fs');
@@ -9,6 +9,11 @@ const path = require('path');
 const express = require('express');
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./swagger.json');
+const {
+  loggerMiddleware,
+  notFoundGuardian,
+  serverErrorGuardian
+} = require('./middleware');
 
 // Load .env if present
 const envPath = path.join(__dirname, '.env');
@@ -18,6 +23,12 @@ if (fs.existsSync(envPath)) {
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// =============================================================================
+// Week 07 Task 3: Logger Middleware (Mounted first to log every request & duration)
+// Format: `12:20:30 POST /api/users 201 json 18ms`
+// =============================================================================
+app.use(loggerMiddleware);
 
 // Parse incoming JSON and URL-encoded form payloads
 app.use(express.json());
@@ -31,6 +42,7 @@ const UserView = require('./views/UserView');
 const AnnouncementView = require('./views/AnnouncementView');
 const JobPostingView = require('./views/JobPostingView');
 const ApplicationView = require('./views/ApplicationView');
+const NotFoundView = require('./views/NotFoundView');
 
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'html');
@@ -69,6 +81,9 @@ app.engine('html', (filePath, options, callback) => {
     if (filePath.endsWith('applicationDetail.html')) {
       return callback(null, ApplicationView.renderApplicationDetail(options.application || {}, options));
     }
+    if (filePath.endsWith('404.html')) {
+      return callback(null, NotFoundView.render404(options));
+    }
     return fs.readFile(filePath, 'utf-8', callback);
   } catch (err) {
     return callback(err);
@@ -89,6 +104,37 @@ app.get(['/api/health', '/health'], (req, res) => {
     status: 'ok',
     uptime: process.uptime()
   });
+});
+
+// =============================================================================
+// Week 07 Task 5 & Task 7:
+// - Generic 404 Page (/404) target for redirected invalid web requests
+// - Diagnostic 5xx Guardian verification endpoint (/api/error-test)
+// =============================================================================
+app.get(['/404', '/404.html'], (req, res) => {
+  const requestedPath = req.query.path || req.query.from || '/404';
+  const reason =
+    req.query.reason ||
+    'The requested page or resource could not be found on the Alumni Tracking System.';
+  res.locals.errorReason = reason;
+  res.locals.errorLoggedToFile = true;
+
+  return res.status(404).render('404.html', {
+    requestedPath,
+    reason,
+    method: req.query.method || 'GET'
+  });
+});
+
+app.get(['/api/error-test', '/error-test'], (req, res, next) => {
+  const simulatedError = new Error('Simulated unexpected server failure to verify the 5xx Guardian Middleware.');
+  simulatedError.statusCode = Number(req.query.status) >= 500 && Number(req.query.status) <= 599
+    ? Number(req.query.status)
+    : 500;
+  simulatedError.reason =
+    req.query.reason ||
+    'Simulated unexpected internal server failure caught by the 5xx Guardian Middleware.';
+  return next(simulatedError);
 });
 
 // =============================================================================
@@ -124,8 +170,11 @@ app.get('/sum/:a/:b', (req, res) => {
   const numB = Number(req.params.b);
 
   if (req.params.a.trim() === '' || req.params.b.trim() === '' || isNaN(numA) || isNaN(numB)) {
+    const reason = `Both path segments must be valid numbers (received a='${req.params.a}', b='${req.params.b}').`;
+    res.locals.errorReason = reason;
     return res.status(400).json({
-      error: 'Both path segments must be valid numbers (e.g. /sum/3/4).'
+      error: 'Both path segments must be valid numbers (e.g. /sum/3/4).',
+      reason
     });
   }
 
@@ -160,6 +209,14 @@ app.use('/jobs', jobPostingRoutes);
 // Applications (API & Web)
 app.use('/api/applications', apiApplicationRoutes);
 app.use('/applications', applicationRoutes);
+
+// =============================================================================
+// Week 07 Task 4 & Task 5: Guardian Middlewares (Mounted after all routes)
+// 1. 404 Guardian Middleware: returns 404 with a reason (or redirects web requests to /404)
+// 2. 5xx Guardian Middleware: catches unexpected server errors and logs to logs/error.logs
+// =============================================================================
+app.use(notFoundGuardian);
+app.use(serverErrorGuardian);
 
 if (require.main === module) {
   app.listen(PORT, () => {

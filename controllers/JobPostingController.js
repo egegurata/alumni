@@ -1,13 +1,13 @@
 /**
  * JobPostingController (Web / View Layer) — controllers/JobPostingController.js
- * Week 06: Career & Job Postings Web Interface
+ * Week 06 & Week 07: Career & Job Postings Web Interface
  */
 
 const JobPosting = require('../models/JobPosting');
 const User = require('../models/User');
 
 class JobPostingController {
-  static async getAll(req, res) {
+  static async getAll(req, res, next) {
     try {
       const jobs = await JobPosting.findAll(req.query);
       const users = await User.findAll();
@@ -18,15 +18,21 @@ class JobPostingController {
         error: req.query.error
       });
     } catch (error) {
-      return res.status(500).send('Internal Server Error');
+      return next(error);
     }
   }
 
-  static async getById(req, res) {
+  static async getById(req, res, next) {
     try {
       const job = await JobPosting.findByIdWithUser(req.params.id);
       if (!job) {
-        return res.status(404).send('Job posting not found');
+        const reason = `No job posting exists with id ${req.params.id}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).render('404.html', {
+          requestedPath: req.originalUrl,
+          reason,
+          method: req.method
+        });
       }
       const Application = require('../models/Application');
       const applications = await Application.findByJob(job.id);
@@ -39,28 +45,40 @@ class JobPostingController {
         error: req.query.error
       });
     } catch (error) {
-      return res.status(500).send('Internal Server Error');
+      return next(error);
     }
   }
 
-  static async getEditForm(req, res) {
+  static async getEditForm(req, res, next) {
     try {
       const job = await JobPosting.findById(req.params.id);
       if (!job) {
-        return res.status(404).send('Job posting not found');
+        const reason = `Cannot open edit form because no job posting exists with id ${req.params.id}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).render('404.html', {
+          requestedPath: req.originalUrl,
+          reason,
+          method: req.method
+        });
       }
       return res.status(200).render('jobEdit.html', { job });
     } catch (error) {
-      return res.status(500).send('Internal Server Error');
+      return next(error);
     }
   }
 
-  static async getByUser(req, res) {
+  static async getByUser(req, res, next) {
     try {
       const userId = req.params.userId || req.params.id;
       const user = await User.findByIdWithApplications(userId);
       if (!user) {
-        return res.status(404).send('User not found');
+        const reason = `No user exists with id ${userId}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).render('404.html', {
+          requestedPath: req.originalUrl,
+          reason,
+          method: req.method
+        });
       }
       return res.status(200).render('userDetail.html', {
         user,
@@ -68,7 +86,7 @@ class JobPostingController {
         error: req.query.error
       });
     } catch (error) {
-      return res.status(500).send('Internal Server Error');
+      return next(error);
     }
   }
 
@@ -84,6 +102,7 @@ class JobPostingController {
       }
       return res.redirect('/jobs?success=created');
     } catch (error) {
+      res.locals.errorReason = error.reason || error.message;
       return res.redirect(`/jobs?error=${encodeURIComponent(error.message)}`);
     }
   }
@@ -92,23 +111,36 @@ class JobPostingController {
     try {
       const updated = await JobPosting.update(req.params.id, req.body, true);
       if (!updated) {
-        return res.status(404).send('Job posting not found');
+        const reason = `Cannot update job posting because no record exists with id ${req.params.id}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).render('404.html', {
+          requestedPath: req.originalUrl,
+          reason,
+          method: req.method
+        });
       }
       return res.redirect('/jobs?success=updated');
     } catch (error) {
+      res.locals.errorReason = error.reason || error.message;
       return res.redirect(`/jobs?error=${encodeURIComponent(error.message)}`);
     }
   }
 
-  static async delete(req, res) {
+  static async delete(req, res, next) {
     try {
       const deleted = await JobPosting.delete(req.params.id);
       if (!deleted) {
-        return res.status(404).send('Job posting not found');
+        const reason = `Cannot delete job posting because no record exists with id ${req.params.id}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).render('404.html', {
+          requestedPath: req.originalUrl,
+          reason,
+          method: req.method
+        });
       }
       return res.redirect('/jobs?success=deleted');
     } catch (error) {
-      return res.status(500).send('Internal Server Error');
+      return next(error);
     }
   }
 }

@@ -1,6 +1,6 @@
 /**
  * ApiApplicationController — controllers/ApiApplicationController.js
- * Week 06: Relational Data & Advanced Routing — Applications (Many-to-Many Join Table)
+ * Week 06 & Week 07: Applications (Many-to-Many Join Table) & Guardian Error Reasons
  *
  * Strict Specifications from Lecture Notes (Week 06 Item 7):
  * - "POST /api/jobs/:id/applications (201, 409 for the second time, 404 for no posting or user)"
@@ -14,7 +14,7 @@ const JobPosting = require('../models/JobPosting');
 const User = require('../models/User');
 
 class ApiApplicationController {
-  static async getAll(req, res) {
+  static async getAll(req, res, next) {
     try {
       const filters = { ...req.query };
       const nestedUserId = req.params.userId;
@@ -23,7 +23,9 @@ class ApiApplicationController {
       if (nestedUserId !== undefined) {
         const user = await User.findById(nestedUserId, { includeJobs: false });
         if (!user) {
-          return res.status(404).json({ error: 'User not found' });
+          const reason = `Cannot list applications because user with id ${nestedUserId} does not exist.`;
+          res.locals.errorReason = reason;
+          return res.status(404).json({ error: 'User not found', reason });
         }
         filters.user_id = Number(nestedUserId);
       }
@@ -31,7 +33,9 @@ class ApiApplicationController {
       if (nestedJobId !== undefined) {
         const job = await JobPosting.findById(nestedJobId);
         if (!job) {
-          return res.status(404).json({ error: 'Job posting not found' });
+          const reason = `Cannot list applicants because job posting with id ${nestedJobId} does not exist.`;
+          res.locals.errorReason = reason;
+          return res.status(404).json({ error: 'Job posting not found', reason });
         }
         filters.job_posting_id = Number(nestedJobId);
       }
@@ -39,36 +43,42 @@ class ApiApplicationController {
       const applications = await Application.findAll(filters);
       return res.status(200).json(applications);
     } catch (error) {
-      return res.status(500).json({ error: 'Internal Server Error' });
+      return next(error);
     }
   }
 
-  static async getById(req, res) {
+  static async getById(req, res, next) {
     try {
       const appId = req.params.applicationId !== undefined ? req.params.applicationId : req.params.id;
       const application = await Application.findByIdWithDetails(appId);
 
       if (!application) {
-        return res.status(404).json({ error: 'Application not found' });
+        const reason = `No application record exists with id ${appId}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).json({ error: 'Application not found', reason });
       }
 
       if (req.params.userId !== undefined && Number(application.user_id) !== Number(req.params.userId)) {
-        return res.status(404).json({ error: 'Application not found for this user' });
+        const reason = `Application #${appId} does not belong to user #${req.params.userId}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).json({ error: 'Application not found for this user', reason });
       }
 
       if (req.params.jobId !== undefined && Number(application.job_posting_id) !== Number(req.params.jobId)) {
-        return res.status(404).json({ error: 'Application not found for this job posting' });
+        const reason = `Application #${appId} does not belong to job posting #${req.params.jobId}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).json({ error: 'Application not found for this job posting', reason });
       }
 
       return res.status(200).json(application);
     } catch (error) {
-      return res.status(500).json({ error: 'Internal Server Error' });
+      return next(error);
     }
   }
 
-  static async create(req, res) {
+  static async create(req, res, next) {
     try {
-      const payload = { ...req.body };
+      const payload = req.body && typeof req.body === 'object' ? { ...req.body } : {};
 
       if (req.params.userId !== undefined) {
         payload.user_id = Number(req.params.userId);
@@ -81,54 +91,66 @@ class ApiApplicationController {
       return res.status(201).json(created);
     } catch (error) {
       if (error.statusCode === 409 || (error.message && error.message.startsWith('ALREADY_APPLIED'))) {
-        return res.status(409).json({ error: error.message });
+        const reason = error.reason || error.message;
+        res.locals.errorReason = reason;
+        return res.status(409).json({ error: error.message, reason });
       }
       if (error.statusCode === 404 || (error.message && (error.message.startsWith('USER_NOT_FOUND') || error.message.startsWith('JOB_NOT_FOUND')))) {
-        return res.status(404).json({ error: error.message });
+        const reason = error.reason || error.message;
+        res.locals.errorReason = reason;
+        return res.status(404).json({ error: error.message, reason });
       }
       if (error.statusCode === 400 || (error.message && error.message.startsWith('VALIDATION_ERROR'))) {
-        return res.status(400).json({ error: error.message });
+        const reason = error.reason || error.message;
+        res.locals.errorReason = reason;
+        return res.status(400).json({ error: error.message, reason });
       }
-      return res.status(500).json({ error: 'Internal Server Error' });
+      return next(error);
     }
   }
 
-  static async update(req, res) {
+  static async update(req, res, next) {
     try {
       const appId = req.params.applicationId !== undefined ? req.params.applicationId : req.params.id;
       const updated = await Application.update(appId, req.body);
       if (!updated) {
-        return res.status(404).json({ error: 'Application not found' });
+        const reason = `Cannot update application because no record exists with id ${appId}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).json({ error: 'Application not found', reason });
       }
       return res.status(200).json(updated);
     } catch (error) {
-      return res.status(500).json({ error: 'Internal Server Error' });
+      return next(error);
     }
   }
 
-  static async partialUpdate(req, res) {
+  static async partialUpdate(req, res, next) {
     try {
       const appId = req.params.applicationId !== undefined ? req.params.applicationId : req.params.id;
       const updated = await Application.update(appId, req.body);
       if (!updated) {
-        return res.status(404).json({ error: 'Application not found' });
+        const reason = `Cannot partially update application because no record exists with id ${appId}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).json({ error: 'Application not found', reason });
       }
       return res.status(200).json(updated);
     } catch (error) {
-      return res.status(500).json({ error: 'Internal Server Error' });
+      return next(error);
     }
   }
 
-  static async delete(req, res) {
+  static async delete(req, res, next) {
     try {
       const appId = req.params.applicationId !== undefined ? req.params.applicationId : req.params.id;
       const deleted = await Application.delete(appId);
       if (!deleted) {
-        return res.status(404).json({ error: 'Application not found' });
+        const reason = `Cannot delete application because no record exists with id ${appId}.`;
+        res.locals.errorReason = reason;
+        return res.status(404).json({ error: 'Application not found', reason });
       }
       return res.status(204).send();
     } catch (error) {
-      return res.status(500).json({ error: 'Internal Server Error' });
+      return next(error);
     }
   }
 }

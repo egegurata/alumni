@@ -1,32 +1,41 @@
 /**
  * Comprehensive Automated Test Suite — test/alumni.test.js
- * Verifies every requirement and check from Weeks 01–06 of Assoc. Prof. Dr. Emre Akadal's lecture notes.
+ * Verifies every requirement and check from Weeks 01–07 of Assoc. Prof. Dr. Emre Akadal's lecture notes.
  */
 
 const { describe, it, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const fs = require('node:fs');
 
 const app = require('../index');
 const { User, Announcement, JobPosting, Application } = require('../models');
 const { UserFactory, AnnouncementFactory, JobPostingFactory, ApplicationFactory } = require('../factories');
+const { DEFAULT_LOG_FILE_PATH, readErrorLogs } = require('../middleware');
 
-function request(server, method, path, body = null) {
+function request(server, method, path, body = null, customHeaders = {}) {
   return new Promise((resolve, reject) => {
     const addr = server.address();
-    const payload = body ? JSON.stringify(body) : null;
+    const isRawString = typeof body === 'string';
+    const payload = body !== null && body !== undefined
+      ? (isRawString ? body : JSON.stringify(body))
+      : null;
+
+    const headers = { ...customHeaders };
+    if (payload !== null) {
+      if (!headers['Content-Type'] && !headers['content-type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      headers['Content-Length'] = Buffer.byteLength(payload);
+    }
+
     const req = http.request(
       {
         hostname: '127.0.0.1',
         port: addr.port,
         path,
         method,
-        headers: payload
-          ? {
-              'Content-Type': 'application/json',
-              'Content-Length': Buffer.byteLength(payload)
-            }
-          : {}
+        headers
       },
       res => {
         let raw = '';
@@ -50,12 +59,12 @@ function request(server, method, path, body = null) {
       }
     );
     req.on('error', reject);
-    if (payload) req.write(payload);
+    if (payload !== null) req.write(payload);
     req.end();
   });
 }
 
-describe('Alumni Tracking System — Weeks 02 to 06 Verification Suite', () => {
+describe('Alumni Tracking System — Weeks 02 to 07 Verification Suite', () => {
   beforeEach(() => {
     User.resetInMemory();
     Announcement.resetInMemory();
@@ -84,6 +93,7 @@ describe('Alumni Tracking System — Weeks 02 to 06 Verification Suite', () => {
 
       const bananaRes = await request(server, 'GET', '/sum/3/banana');
       assert.equal(bananaRes.status, 400);
+      assert.equal(typeof bananaRes.body.reason, 'string');
 
       const homeRes = await request(server, 'GET', '/');
       assert.equal(homeRes.status, 200);
@@ -145,7 +155,7 @@ describe('Alumni Tracking System — Weeks 02 to 06 Verification Suite', () => {
       });
       assert.equal(duplicateRes.status, 409);
 
-      // PATCH /api/users/:id -> 200 OK; unknown id -> 404
+      // PATCH /api/users/:id -> 200 OK; unknown id -> 404 with reason
       const patchRes = await request(server, 'PATCH', '/api/users/4', { company: 'Analytical Engine Ltd' });
       assert.equal(patchRes.status, 200);
       assert.equal(patchRes.body.company, 'Analytical Engine Ltd');
@@ -153,6 +163,7 @@ describe('Alumni Tracking System — Weeks 02 to 06 Verification Suite', () => {
 
       const patchUnknown = await request(server, 'PATCH', '/api/users/999', { name: 'Ghost' });
       assert.equal(patchUnknown.status, 404);
+      assert.equal(typeof patchUnknown.body.reason, 'string');
 
       // DELETE /api/users/:id -> 204 with no body; unknown id -> 404
       const delRes = await request(server, 'DELETE', '/api/users/4');
@@ -161,6 +172,7 @@ describe('Alumni Tracking System — Weeks 02 to 06 Verification Suite', () => {
 
       const delAgain = await request(server, 'DELETE', '/api/users/4');
       assert.equal(delAgain.status, 404);
+      assert.equal(typeof delAgain.body.reason, 'string');
 
       // Create another user after deletion -> ID must be 5, NEVER reusing 4! (Week 03 trap)
       const nextCreate = await request(server, 'POST', '/api/users', {
@@ -218,12 +230,14 @@ describe('Alumni Tracking System — Weeks 02 to 06 Verification Suite', () => {
       // 2. POST and GET /api/users/:id/jobs; unknown user answers 404
       const unknownUserJobs = await request(server, 'GET', '/api/users/999/jobs');
       assert.equal(unknownUserJobs.status, 404);
+      assert.equal(typeof unknownUserJobs.body.reason, 'string');
 
       const unknownUserPostJob = await request(server, 'POST', '/api/users/999/jobs', {
         title: 'Ghost Role',
         company: 'Phantom Inc'
       });
       assert.equal(unknownUserPostJob.status, 404);
+      assert.equal(typeof unknownUserPostJob.body.reason, 'string');
 
       const newJobRes = await request(server, 'POST', '/api/users/1/jobs', {
         title: 'Junior Developer',
@@ -275,6 +289,142 @@ describe('Alumni Tracking System — Weeks 02 to 06 Verification Suite', () => {
       const job1AfterCascade = await request(server, 'GET', '/api/jobs/1');
       assert.equal(job1AfterCascade.status, 404);
     } finally {
+      server.close();
+    }
+  });
+
+  it('Week 07: JobPosting Rules (title required & <=120 chars, company required, city & description optional), Logger Middleware, 404 Guardian & /404 Redirect, 5xx Guardian, and logs/error.logs', async () => {
+    const server = app.listen(0);
+    const capturedTerminalLogs = [];
+    const origLog = console.log;
+    console.log = (...args) => {
+      capturedTerminalLogs.push(args.join(' '));
+      origLog(...args);
+    };
+
+    try {
+      // 1. JobPosting Rules (Task 1 & Task 2):
+      // a) Missing title -> 400 Bad Request with reason
+      const missingTitleRes = await request(server, 'POST', '/api/users/1/jobs', {
+        company: 'TechNova Cloud'
+      });
+      assert.equal(missingTitleRes.status, 400);
+      assert.match(missingTitleRes.body.reason, /title is required/i);
+
+      // b) Title > 120 characters -> 400 Bad Request with reason
+      const tooLongTitle = 'X'.repeat(121);
+      const longTitleRes = await request(server, 'POST', '/api/users/1/jobs', {
+        title: tooLongTitle,
+        company: 'TechNova Cloud'
+      });
+      assert.equal(longTitleRes.status, 400);
+      assert.match(longTitleRes.body.reason, /120 characters/i);
+
+      // c) Title exactly 120 characters, company required, city & description omitted (optional) -> 201 Created
+      const exact120Title = 'S'.repeat(120);
+      const minimalJobRes = await request(server, 'POST', '/api/users/1/jobs', {
+        title: exact120Title,
+        company: 'TechNova Cloud'
+      });
+      assert.equal(minimalJobRes.status, 201);
+      assert.equal(minimalJobRes.body.title.length, 120);
+      assert.equal(minimalJobRes.body.city, null);
+      assert.equal(minimalJobRes.body.description, null);
+
+      // d) Missing company -> 400 Bad Request with reason
+      const missingCompanyRes = await request(server, 'POST', '/api/users/1/jobs', {
+        title: 'Backend Engineer'
+      });
+      assert.equal(missingCompanyRes.status, 400);
+      assert.match(missingCompanyRes.body.reason, /company is required/i);
+
+      // e) Providing optional city & description -> 201 Created
+      const fullJobRes = await request(server, 'POST', '/api/users/1/jobs', {
+        title: 'Platform Engineer',
+        company: 'TechNova Cloud',
+        city: 'Izmir',
+        description: 'Build distributed cloud services.'
+      });
+      assert.equal(fullJobRes.status, 201);
+      assert.equal(fullJobRes.body.city, 'Izmir');
+      assert.equal(fullJobRes.body.description, 'Build distributed cloud services.');
+
+      // 2. Malformed JSON syntax in Postman (Task 1 & Task 5) -> 400 Bad Request
+      const badJsonRes = await request(
+        server,
+        'POST',
+        '/api/users',
+        '{"name": "Broken JSON", "email": ',
+        { 'Content-Type': 'application/json' }
+      );
+      assert.equal(badJsonRes.status, 400);
+      assert.match(badJsonRes.body.reason, /Malformed JSON/i);
+
+      // 3. 404 Guardian Middleware on API routes (Task 4): returns 404 with diagnostic reason
+      const api404Unknown = await request(server, 'GET', '/api/nonexistent-route');
+      assert.equal(api404Unknown.status, 404);
+      assert.equal(api404Unknown.body.status, 404);
+      assert.equal(typeof api404Unknown.body.reason, 'string');
+      assert.match(api404Unknown.body.reason, /does not exist/i);
+
+      const api404MissingId = await request(server, 'DELETE', '/api/users');
+      assert.equal(api404MissingId.status, 404);
+      assert.match(api404MissingId.body.reason, /requires a target resource ID/i);
+
+      const api404SingularTypo = await request(server, 'GET', '/api/user');
+      assert.equal(api404SingularTypo.status, 404);
+      assert.match(api404SingularTypo.body.reason, /\/api\/users/i);
+
+      // 4. Generic /404 Page & Invalid Web Request Redirect (Task 7):
+      const webInvalidRes = await request(
+        server,
+        'GET',
+        '/this-web-page-does-not-exist',
+        null,
+        { Accept: 'text/html' }
+      );
+      assert.equal(webInvalidRes.status, 302);
+      assert.match(webInvalidRes.headers.location, /^\/404\?path=/);
+
+      const generic404Page = await request(
+        server,
+        'GET',
+        webInvalidRes.headers.location,
+        null,
+        { Accept: 'text/html' }
+      );
+      assert.equal(generic404Page.status, 404);
+      assert.match(generic404Page.text, /Page Not Found \(404\)/);
+      assert.match(generic404Page.text, /\/this-web-page-does-not-exist/);
+
+      // 5. 5xx Guardian Middleware (Task 5):
+      const serverErrRes = await request(
+        server,
+        'GET',
+        '/api/error-test?reason=Database+connection+timeout+simulation'
+      );
+      assert.equal(serverErrRes.status, 500);
+      assert.equal(serverErrRes.body.status, 500);
+      assert.equal(serverErrRes.body.error, 'Internal Server Error');
+      assert.match(serverErrRes.body.reason, /Database connection timeout simulation/);
+      assert.equal(serverErrRes.body.stack, undefined);
+
+      // 6. Verify Terminal Logger Middleware Format (Task 3):
+      // ex. row: `12:20:30 POST /api/users/1/jobs 201 json 18ms`
+      const matchingLogRow = capturedTerminalLogs.find(line =>
+        /^\d{2}:\d{2}:\d{2}\s+POST\s+\/api\/users\/1\/jobs\s+201\s+json\s+\d+ms$/.test(line)
+      );
+      assert.ok(matchingLogRow, 'Expected terminal logger to output `HH:MM:SS POST /api/users/1/jobs 201 json <duration>ms`');
+
+      // 7. Verify Persistent Error Logs in `logs/error.logs` (Task 6):
+      assert.equal(fs.existsSync(DEFAULT_LOG_FILE_PATH), true);
+      const logFileContents = readErrorLogs();
+      assert.match(logFileContents, /\[400_BAD_JSON\]/);
+      assert.match(logFileContents, /\[404_GUARDIAN\]/);
+      assert.match(logFileContents, /\[5XX_GUARDIAN\]/);
+      assert.match(logFileContents, /Database connection timeout simulation/);
+    } finally {
+      console.log = origLog;
       server.close();
     }
   });

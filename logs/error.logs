@@ -1,0 +1,20 @@
+[2026-11-11T15:02:55.294Z] [18:02:55] [HTTP_400] GET /sum/3/banana -> 400 (1ms) | Reason: Both path segments must be valid numbers (received a='3', b='banana').
+[2026-11-11T15:02:55.331Z] [18:02:55] [HTTP_400] POST /api/users -> 400 (33ms) | Reason: VALIDATION_ERROR: A user must always have a valid email
+[2026-11-11T15:02:55.370Z] [18:02:55] [HTTP_409] POST /api/users -> 409 (1ms) | Reason: CONFLICT_ERROR: A user with email 'ada@iu.edu.tr' already exists
+[2026-11-11T15:02:55.376Z] [18:02:55] [HTTP_404] PATCH /api/users/999 -> 404 (1ms) | Reason: Cannot partially update user because no user record exists with id 999.
+[2026-11-11T15:02:55.381Z] [18:02:55] [HTTP_404] DELETE /api/users/4 -> 404 (1ms) | Reason: Cannot delete user because no user record exists with id 4.
+[2026-11-11T15:02:55.403Z] [18:02:55] [HTTP_404] GET /api/users/999/jobs -> 404 (1ms) | Reason: Cannot list job postings because user with id 999 does not exist.
+[2026-11-11T15:02:55.405Z] [18:02:55] [HTTP_404] POST /api/users/999/jobs -> 404 (2ms) | Reason: Cannot create job posting because user with id 999 does not exist.
+[2026-11-11T15:02:55.415Z] [18:02:55] [HTTP_409] POST /api/jobs/2/applications -> 409 (3ms) | Reason: ALREADY_APPLIED: User 1 has already applied to job posting 2
+[2026-11-11T15:02:55.419Z] [18:02:55] [HTTP_404] POST /api/jobs/999/applications -> 404 (1ms) | Reason: JOB_NOT_FOUND: Job posting with id 999 not found
+[2026-11-11T15:02:55.421Z] [18:02:55] [HTTP_404] POST /api/jobs/2/applications -> 404 (2ms) | Reason: USER_NOT_FOUND: User with id 999 not found
+[2026-11-11T15:02:55.441Z] [18:02:55] [HTTP_404] GET /api/jobs/1 -> 404 (2ms) | Reason: No job posting exists with id 1.
+[2026-11-11T15:02:55.446Z] [18:02:55] [HTTP_400] POST /api/users/1/jobs -> 400 (1ms) | Reason: JobPosting rule violation: title is required and cannot be empty.
+[2026-11-11T15:02:55.448Z] [18:02:55] [HTTP_400] POST /api/users/1/jobs -> 400 (1ms) | Reason: JobPosting rule violation: title exceeds the maximum allowed length of 120 characters.
+[2026-11-11T15:02:55.453Z] [18:02:55] [HTTP_400] POST /api/users/1/jobs -> 400 (1ms) | Reason: JobPosting rule violation: company is required and cannot be empty.
+[2026-11-11T15:02:55.460Z] [18:02:55] [400_BAD_JSON] POST /api/users -> 400 (1ms) | Reason: Malformed JSON payload in request body. Please check quotes, commas, and braces.
+[2026-11-11T15:02:55.461Z] [18:02:55] [404_GUARDIAN] GET /api/nonexistent-route -> 404 (0ms) | Reason: API route 'GET /api/nonexistent-route' does not exist. Refer to /api/swagger for the list of valid endpoints.
+[2026-11-11T15:02:55.463Z] [18:02:55] [404_GUARDIAN] DELETE /api/users -> 404 (0ms) | Reason: HTTP DELETE on '/api/users' requires a target resource ID in the URL path (e.g., '/api/users/1').
+[2026-11-11T15:02:55.464Z] [18:02:55] [404_GUARDIAN] GET /api/user -> 404 (0ms) | Reason: Resource path '/api/user' is not registered (singular noun used). Did you mean '/api/users'?
+[2026-11-11T15:02:55.465Z] [18:02:55] [404_GUARDIAN] GET /this-web-page-does-not-exist -> 404 (0ms) | Reason: The requested page '/this-web-page-does-not-exist' does not exist in the Alumni Tracking System.
+[2026-11-11T15:02:55.468Z] [18:02:55] [5XX_GUARDIAN] GET /api/error-test?reason=Database+connection+timeout+simulation -> 500 (0ms) | Reason: Database connection timeout simulation | Stack: Error: Simulated unexpected server failure to verify the 5xx Guardian Middleware. <= at C:\Users\egegu\Desktop\Emre Hocanın Projesi\alumni\index.js:130:26 <= at Layer.handleRequest (C:\Users\egegu\Desktop\Emre Hocanın Projesi\alumni\node_modules\router\lib\layer.js:152:17) <= at next (C:\Users\egegu\Desktop\Emre Hocanın Projesi\alumni\node_modules\router\lib\route.js:157:13)

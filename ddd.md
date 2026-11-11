@@ -4,7 +4,7 @@
 > **Author:** Ege Gürkan Atalay (`egegurkanatalay@ogr.iu.edu.tr`)  
 > **Institution:** Istanbul University · Faculty of Economics · Department of Management Information Systems (MIS)  
 > **Course:** Web Programming (YBSB3001 · Fall 2026) · Assoc. Prof. Dr. Emre Akadal  
-> **Source of Truth:** This document (`ddd.md`) is the single source of truth for all database tables, columns, data types, keys, relational links, delete rules, Docker volumes, and environment settings. Everything in `migrations/`, `models/`, and `factories/` is built directly from this specification.
+> **Source of Truth:** This document (`ddd.md`) is the single source of truth for all database tables, columns, data types, domain validation rules, keys, relational links, delete rules, Docker volumes, environment settings, and Guardian error-handling rules. Everything in `migrations/`, `models/`, `middleware/`, and `factories/` is built directly from this specification.
 
 ---
 
@@ -12,14 +12,15 @@
 1. [Architectural Purpose & The Forgetting Test](#1-architectural-purpose--the-forgetting-test)
 2. [Database Engine, Volume & Environment Settings](#2-database-engine-volume--environment-settings)
 3. [Entity-Relationship Diagram (ERD)](#3-entity-relationship-diagram-erd)
-4. [Table Specifications & Data Dictionary](#4-table-specifications--data-dictionary)
+4. [Table Specifications, Domain Rules & Data Dictionary](#4-table-specifications-domain-rules--data-dictionary)
    - [4.1 `users` Table (Alumni & Students)](#41-users-table-alumni--students)
    - [4.2 `announcements` Table (University & Alumni Notices)](#42-announcements-table-university--alumni-notices)
-   - [4.3 `job_postings` Table (One-to-Many Relationship)](#43-job_postings-table-one-to-many-relationship)
+   - [4.3 `job_postings` Table & `JobPosting` Validation Rules (One-to-Many)](#43-job_postings-table--jobposting-validation-rules-one-to-many)
    - [4.4 `applications` Table (Many-to-Many Join Table)](#44-applications-table-many-to-many-join-table)
 5. [Relational Links, Foreign Keys & Unique Constraints](#5-relational-links-foreign-keys--unique-constraints)
 6. [The Delete Rule Decision (`CASCADE` vs. `RESTRICT`)](#6-the-delete-rule-decision-cascade-vs-restrict)
 7. [Migrations, Factories & Idempotent Seeding Strategy](#7-migrations-factories--idempotent-seeding-strategy)
+8. [Middleware Pipeline, Error Guardians & Persistent Error Logs (`logs/error.logs`)](#8-middleware-pipeline-error-guardians--persistent-error-logs-logserrorlogs)
 
 ---
 
@@ -78,11 +79,12 @@ erDiagram
     JOB_POSTINGS {
         serial id PK "Primary Key"
         integer user_id FK "NOT NULL, REFERENCES users(id) ON DELETE CASCADE"
-        varchar(200) title "NOT NULL"
-        varchar(150) company "NOT NULL"
-        varchar(150) location "NOT NULL, DEFAULT 'Istanbul (Hybrid)'"
+        varchar(120) title "NOT NULL, CHECK (1..120 chars)"
+        varchar(150) company "NOT NULL, CHECK (>= 1 char)"
+        varchar(100) city "NULLABLE (Optional)"
+        varchar(150) location "NULLABLE (Optional)"
         varchar(50) job_type "CHECK ('Full-time','Part-time','Contract','Internship','Remote')"
-        text description "NOT NULL, DEFAULT ''"
+        text description "NULLABLE (Optional)"
         text requirements "NOT NULL, DEFAULT ''"
         varchar(100) salary "NULLABLE"
         varchar(255) contact_email "NOT NULL"
@@ -107,7 +109,7 @@ erDiagram
 
 ---
 
-## 4. Table Specifications & Data Dictionary
+## 4. Table Specifications, Domain Rules & Data Dictionary
 
 ### 4.1 `users` Table (Alumni & Students)
 * **One Resource Principle (Week 03):** An alumnus is a user who graduated; being an alumnus is a field (`is_alumni` / `isAlumni`, `graduation_year` / `graduationYear`), not a separate table.
@@ -142,19 +144,31 @@ erDiagram
 
 ---
 
-### 4.3 `job_postings` Table (One-to-Many Relationship)
+### 4.3 `job_postings` Table & `JobPosting` Validation Rules (One-to-Many)
 * **Relationship:** One user (`users.id`) has many job postings; each job posting belongs to exactly one user (`job_postings.user_id`).
-* **Migration File:** [`migrations/002_create_job_postings_and_applications.sql`](./migrations/002_create_job_postings_and_applications.sql)
+* **Migration Files:**
+  - [`migrations/002_create_job_postings_and_applications.sql`](./migrations/002_create_job_postings_and_applications.sql) (Initial table creation)
+  - [`migrations/003_update_job_postings_rules.sql`](./migrations/003_update_job_postings_rules.sql) (Updated `JobPosting` rules: `title` max 120 chars, `company` required, `city` and `description` optional)
+
+#### 📌 `JobPosting` Domain Validation Rules (Week 07 Specification)
+- **`title`**:
+  - **Required** (cannot be missing, `null`, or whitespace-only ➔ `400 Bad Request`).
+  - **Max `120` characters** (`title.trim().length <= 120` and SQL `VARCHAR(120)` + `CHECK (CHAR_LENGTH(BTRIM(title)) BETWEEN 1 AND 120)` ➔ `400 Bad Request` if `> 120` characters).
+- **`company`**:
+  - **Required** (cannot be missing, `null`, or whitespace-only ➔ `400 Bad Request`).
+- **`city`, `description`**:
+  - **Optional (`op`)** — both `city` and `description` may be omitted or `null` when creating or updating a `JobPosting` (`201 Created` / `200 OK`). If provided, they must be valid strings (`400 Bad Request` if non-string).
 
 | Column Name | SQL Type | Keys & Constraints | Model Property | Validation & HTTP Rule |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | `SERIAL` | `PRIMARY KEY` | `id` | Auto-incrementing primary key. |
-| `user_id` | `INTEGER` | `NOT NULL, REFERENCES users(id) ON DELETE CASCADE` | `user_id` / `userId` | Foreign Key pointing to `users.id`. **If user does not exist -> `404 Not Found`.** |
-| `title` | `VARCHAR(200)` | `NOT NULL` | `title` | Required job title (`400 Bad Request` if missing). |
-| `company` | `VARCHAR(150)` | `NOT NULL` | `company` | Required hiring company (`400 Bad Request` if missing). |
-| `location` | `VARCHAR(150)` | `NOT NULL, DEFAULT 'Istanbul (Hybrid)'` | `location` | Workplace location. |
+| `user_id` | `INTEGER` | `NOT NULL, REFERENCES users(id) ON DELETE CASCADE` | `user_id` / `userId` | Foreign Key pointing to `users.id`. **If user does not exist ➔ `404 Not Found` (with `reason`).** |
+| `title` | `VARCHAR(120)` | `NOT NULL, CHECK (CHAR_LENGTH(BTRIM(title)) BETWEEN 1 AND 120)` | `title` | **Required, max 120 characters** (`400 Bad Request` if missing, empty, or `> 120` chars). |
+| `company` | `VARCHAR(150)` | `NOT NULL, CHECK (CHAR_LENGTH(BTRIM(company)) >= 1)` | `company` | **Required** (`400 Bad Request` if missing or empty). |
+| `city` | `VARCHAR(100)` | `NULL` (Optional) | `city` | **Optional (`op`)** city name (`null` when omitted; must be string if provided). |
+| `location` | `VARCHAR(150)` | `NULL` (Optional) | `location` | **Optional** workplace location (mirrored with `city` for backward compatibility). |
+| `description` | `TEXT` | `NULL` (Optional) | `description` | **Optional (`op`)** role description (`null` when omitted; must be string if provided). |
 | `job_type` | `VARCHAR(50)` | `NOT NULL, DEFAULT 'Full-time'` | `jobType` | `Full-time`, `Part-time`, `Contract`, `Internship`, `Remote`. |
-| `description` | `TEXT` | `NOT NULL, DEFAULT ''` | `description` | Role responsibilities. |
 | `requirements` | `TEXT` | `NOT NULL, DEFAULT ''` | `requirements` | Candidate qualifications. |
 | `salary` | `VARCHAR(100)` | `NULL` | `salary` | Optional compensation range. |
 | `contact_email` | `VARCHAR(255)` | `NOT NULL` | `contactEmail` | Contact email address. |
@@ -183,7 +197,7 @@ erDiagram
 ## 5. Relational Links, Foreign Keys & Unique Constraints
 
 1. **Nested Route Ownership (`/api/users/:id/jobs`):**
-   - In `POST /api/users/:id/jobs` and `GET /api/users/:id/jobs`, the user's ID comes from the **URL path parameter (`:id`)**, never trusted from the request body alone. If `:id` does not exist in `users`, the controller immediately returns **`404 Not Found`**.
+   - In `POST /api/users/:id/jobs` and `GET /api/users/:id/jobs`, the user's ID comes from the **URL path parameter (`:id`)**, never trusted from the request body alone. If `:id` does not exist in `users`, the controller immediately returns **`404 Not Found`** with a descriptive `reason`.
 2. **Include / Eager Loading with `LEFT JOIN` (`GET /api/users/:id`):**
    - `GET /api/users/:id` executes a `LEFT JOIN` between `users` and `job_postings` so a single HTTP response returns the user object with `"jobs": [...]` inside.
    - **Why `LEFT JOIN` instead of plain `JOIN` (`INNER JOIN`)?** A user who has not posted any jobs yet must still be returned by `GET /api/users/:id` with an empty array `"jobs": []`. An `INNER JOIN` would exclude users with zero job postings, falsely causing a `404 Not Found`.
@@ -201,7 +215,7 @@ erDiagram
   - `applications.user_id REFERENCES users(id) ON DELETE CASCADE`
   - `applications.job_posting_id REFERENCES job_postings(id) ON DELETE CASCADE`
 * **Reason & Justification:**
-  1. **No Orphaned Records:** In an Alumni Tracking System, a job posting is published under the authority and contact identity of a specific alumnus (`user_id`), and an application represents that specific user's candidacy. If a user account is deleted (`DELETE /api/users/:id` -> `204 No Content`), leaving their job postings or applications behind would create orphaned records or broken references.
+  1. **No Orphaned Records:** In an Alumni Tracking System, a job posting is published under the authority and contact identity of a specific alumnus (`user_id`), and an application represents that specific user's candidacy. If a user account is deleted (`DELETE /api/users/:id` ➔ `204 No Content`), leaving their job postings or applications behind would create orphaned records or broken references.
   2. **Clean Lifecycle & Compliance:** When a user withdraws from the platform, all dependent postings (`job_postings`) and candidate applications (`applications`) owned by that user are automatically and atomically cleaned up by PostgreSQL (`ON DELETE CASCADE`), preserving referential integrity across all three tables without requiring multi-step manual deletions.
 
 ---
@@ -212,6 +226,7 @@ erDiagram
    - Tables change **only** through numbered SQL migration files executed by [`scripts/migrate.js`](./scripts/migrate.js) (`npm run migrate`).
    - [`migrations/001_create_users_and_announcements.sql`](./migrations/001_create_users_and_announcements.sql) builds `users` and `announcements` (Week 05).
    - [`migrations/002_create_job_postings_and_applications.sql`](./migrations/002_create_job_postings_and_applications.sql) adds `job_postings` and `applications` as a **new migration** in Week 06 without editing `001`.
+   - [`migrations/003_update_job_postings_rules.sql`](./migrations/003_update_job_postings_rules.sql) updates `job_postings` in Week 07 with optional `city` and `description` columns and the `VARCHAR(120)` + `CHECK (1..120)` constraint on `title`.
 2. **Idempotent Seeding in Dependency Order (`scripts/seed.js`):**
    - Running `npm run seed` twice in a row always succeeds and produces clean, deterministic IDs starting from `1`.
    - Before inserting rows via [`factories/`](./factories), [`scripts/seed.js`](./scripts/seed.js) empties the tables in child-to-parent order (`applications` ➔ `job_postings` ➔ `announcements` ➔ `users`) and resets all primary key sequences:
@@ -219,3 +234,17 @@ erDiagram
      TRUNCATE TABLE applications, job_postings, announcements, users
      RESTART IDENTITY CASCADE;
      ```
+
+---
+
+## 8. Middleware Pipeline, Error Guardians & Persistent Error Logs (`logs/error.logs`)
+
+In **Week 07**, the Express request lifecycle is wrapped by a structured middleware and Guardian layer ([`middleware/`](./middleware)):
+
+| Middleware / File | Responsibility & Behavior |
+| :--- | :--- |
+| **[`middleware/loggerMiddleware.js`](./middleware/loggerMiddleware.js)** | Mounted at the top of [`index.js`](./index.js). Hooks `res.on('finish')` and writes a terminal log row for every request in the format:<br>`time method route status res.type duration`<br>Example: `12:20:30 POST /api/users 201 json 18ms`. |
+| **[`middleware/notFoundGuardian.js`](./middleware/notFoundGuardian.js)** | **404 Guardian Middleware.** Mounted after all routes. Diagnoses why a route was not matched (missing `:id` on `PUT`/`PATCH`/`DELETE`, singular noun typo like `/api/user`, wrong HTTP verb, or unknown path). Returns `404` JSON with a `reason` field for API requests, and redirects (`302`) invalid browser requests to the generic [`/404`](./public/404.html) page. |
+| **[`middleware/serverErrorGuardian.js`](./middleware/serverErrorGuardian.js)** | **5xx Guardian Middleware.** 4-argument Express error handler `(err, req, res, next)`. Catches malformed JSON syntax errors (`400 Bad Request`) and unexpected `500–599` server errors, logs stack traces to [`logs/error.logs`](./logs/error.logs), and returns a safe structured response with `reason` without leaking internal stack traces in production. |
+| **[`middleware/fileLogger.js`](./middleware/fileLogger.js)** | Ensures the `logs/` folder exists and appends timestamped `4xx` and `5xx` error telemetry to [`logs/error.logs`](./logs/error.logs). |
+| **[`views/NotFoundView.js`](./views/NotFoundView.js) & [`public/404.html`](./public/404.html)** | Generic 404 HTML page served at `GET /404` (with HTTP status `404 Not Found`), displaying the invalid path and Guardian diagnostic `reason`. |
