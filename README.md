@@ -6,12 +6,16 @@
 [![Docker Compose](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?style=flat&logo=docker&logoColor=white)](./docker-compose.yml)
 [![Swagger UI](https://img.shields.io/badge/OpenAPI_3.0-Swagger_UI-85EA2D?style=flat&logo=swagger&logoColor=black)](http://localhost:3000/api/swagger)
 [![DDD Spec](https://img.shields.io/badge/Source_of_Truth-ddd.md-10b981?style=flat)](./ddd.md)
+[![Brand Identity](https://img.shields.io/badge/Brand-brand.md-0F2342?style=flat)](./brand.md)
+[![Design System](https://img.shields.io/badge/Design_System-DESIGN.md-B45309?style=flat)](./DESIGN.md)
 
 A full-stack **Alumni Tracking System** built week by week for the **Web Programming (YBSB3001)** course at **Istanbul University, Department of Management Information Systems (Fall 2026)**, taught by **Assoc. Prof. Dr. Emre Akadal**.
 
 - **Author:** Ege Gürkan Atalay (`egegurkanatalay@ogr.iu.edu.tr`)
 - **Repository:** [`https://github.com/egegurata/alumni`](https://github.com/egegurata/alumni)
 - **Database Design Document (Source of Truth):** 👉 **[`ddd.md`](./ddd.md)**
+- **Brand Identity Guidelines:** 👉 **[`brand.md`](./brand.md)**
+- **Design System Specification (`VoltAgent/awesome-design-md`):** 👉 **[`DESIGN.md`](./DESIGN.md)**
 
 ---
 
@@ -75,6 +79,8 @@ flowchart LR
 
 - **[`index.js`](./index.js):** Application entry point that mounts `loggerMiddleware`, body parsers, static assets, the HTML view engine, Swagger UI (`/api/swagger`), `/404`, Week 02 utility routes, all MVC routers, `notFoundGuardian`, and `serverErrorGuardian`.
 - **[`ddd.md`](./ddd.md):** The Database Design Document serving as the single source of truth for all tables, fields, domain validation rules (`JobPosting`), foreign keys, unique constraints, delete rules (`CASCADE`), and Guardian middleware rules.
+- **[`brand.md`](./brand.md):** Institutional brand identity guidelines defining the mission, personas, wordmark, palette psychology, and copywriting voice for IU MIS Alumni Network.
+- **[`DESIGN.md`](./DESIGN.md):** Visual design system specification adapted from [`github.com/VoltAgent/awesome-design-md`](https://github.com/VoltAgent/awesome-design-md), documenting color tokens, typography scale, spacing rhythm, and page-by-page redesign architecture.
 - **[`swagger.json`](./swagger.json):** OpenAPI 3.0 specification describing every REST endpoint, path parameter, request body schema, and HTTP status code served at `/api/swagger`.
 - **[`docker-compose.yml`](./docker-compose.yml):** Multi-container Docker orchestration defining the `web` (Node.js) and `db` (PostgreSQL 16) services along with the persistent `pgdata` named volume.
 - **[`Dockerfile`](./Dockerfile):** Container build recipe for the Node.js application that installs dependencies and runs migrations, seeding, and the Express server on startup.
@@ -112,8 +118,10 @@ flowchart LR
   - **[`routes/apiApplication.js`](./routes/apiApplication.js):** Maps `/api/applications` and nested application endpoints to `ApiApplicationController`.
   - **[`routes/application.js`](./routes/application.js):** Maps `/applications` web endpoints to `ApplicationController`.
   - **[`routes/index.js`](./routes/index.js):** Central export module for all route files.
-- **`views/` & `public/` (Presentation Layer):**
-  - **[`views/UserView.js`](./views/UserView.js):** Turns user arrays and single user objects (with their job postings) into HTML pages (`users.html`, `userDetail.html`, `userEdit.html`).
+- **`views/` & `public/` (Presentation Layer — Week 08 Unified Editorial Redesign):**
+  - **[`public/css/design-system.css`](./public/css/design-system.css):** Global stylesheet implementing all color, typography, button, table, card, and responsive tokens defined in [`DESIGN.md`](./DESIGN.md).
+  - **[`views/LayoutView.js`](./views/LayoutView.js):** Shared editorial layout shell providing consistent header navigation, institutional branding, and footer across every web page.
+  - **[`views/UserView.js`](./views/UserView.js):** Turns user arrays and single user objects (with their job postings) into redesigned HTML pages (`users.html`, `userDetail.html`, `userEdit.html`).
   - **[`views/AnnouncementView.js`](./views/AnnouncementView.js):** Turns announcement data into HTML pages (`announcements.html`, `announcementDetail.html`, `announcementEdit.html`).
   - **[`views/JobPostingView.js`](./views/JobPostingView.js):** Turns job posting data and applicant lists into HTML pages (`jobs.html`, `jobDetail.html`, `jobEdit.html`).
   - **[`views/ApplicationView.js`](./views/ApplicationView.js):** Turns application records into HTML pages (`applications.html`, `applicationDetail.html`).
@@ -132,6 +140,15 @@ flowchart LR
   - **[`scripts/migrate.js`](./scripts/migrate.js):** Migration runner (`npm run migrate`) that applies pending SQL migrations in alphabetical order.
   - **[`scripts/seed.js`](./scripts/seed.js):** Idempotent database seeder (`npm run seed`) that truncates tables in child-to-parent order, resets ID sequences (`RESTART IDENTITY`), and populates fresh rows.
   - **[`test/`](./test):** Automated test suite using Node's native test runner (`npm test`) verifying every Week 02–07 requirement.
+
+---
+
+## 🎨 Week 08: Brand Identity & Editorial Design System
+
+- **Temporary Branch Workflow:** Created temporary branch `design-my-homepage` to prototype homepage layout direction, then returned cleanly to `main` to build the canonical design system.
+- **Brand Strategy:** Full institutional brand guidelines documented in 👉 **[`brand.md`](./brand.md)**.
+- **Design System Reference:** Adapted from [`github.com/VoltAgent/awesome-design-md`](https://github.com/VoltAgent/awesome-design-md) (warm editorial parchment canvas + precision navy data typography) and specified in 👉 **[`DESIGN.md`](./DESIGN.md)**.
+- **Page-by-Page Redesign:** Every page (`/`, `/about`, `/users`, `/users/:id`, `/users/:id/edit`, `/announcements`, `/announcements/:id`, `/announcements/:id/edit`, `/jobs`, `/jobs/:id`, `/jobs/:id/edit`, `/applications`, `/applications/:id`, `/404`) was rebuilt on [`public/css/design-system.css`](./public/css/design-system.css) and [`views/LayoutView.js`](./views/LayoutView.js).
 
 ---
 
