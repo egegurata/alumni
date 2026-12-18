@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Alumni Tracking System API",
-    "version": "1.0.0",
-    "description": "Comprehensive OpenAPI 3.0 specification for the Alumni Tracking System (Weeks 01–06). Built by Ege Gürkan Atalay (Department of Management Information Systems, Istanbul University).",
+    "version": "1.1.0",
+    "description": "Comprehensive OpenAPI 3.0 specification for the Alumni Tracking System (Weeks 01–11). Built by Ege Gürkan Atalay (Department of Management Information Systems, Istanbul University).",
     "contact": {
       "name": "Ege Gürkan Atalay",
       "email": "egegurkanatalay@ogr.iu.edu.tr",
@@ -11,6 +11,10 @@
     }
   },
   "servers": [
+    {
+      "url": "https://iu-mis-alumni-xxx5.onrender.com",
+      "description": "Live Production Server (Render.com)"
+    },
     {
       "url": "http://localhost:3000",
       "description": "Local & Docker Development Server"

@@ -4,7 +4,8 @@
 [![Express.js](https://img.shields.io/badge/Express.js-5.x-000000?style=flat&logo=express&logoColor=white)](https://expressjs.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Docker Compose](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?style=flat&logo=docker&logoColor=white)](./docker-compose.yml)
-[![Swagger UI](https://img.shields.io/badge/OpenAPI_3.0-Swagger_UI-85EA2D?style=flat&logo=swagger&logoColor=black)](http://localhost:3000/api/swagger)
+[![Swagger UI](https://img.shields.io/badge/OpenAPI_3.0-Swagger_UI-85EA2D?style=flat&logo=swagger&logoColor=black)](https://iu-mis-alumni-xxx5.onrender.com/api/swagger)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Render.com-0F766E?style=flat&logo=render&logoColor=white)](https://iu-mis-alumni-xxx5.onrender.com)
 [![DDD Spec](https://img.shields.io/badge/Source_of_Truth-ddd.md-10b981?style=flat)](./ddd.md)
 [![Brand Identity](https://img.shields.io/badge/Brand-brand.md-0F2342?style=flat)](./brand.md)
 [![Design System](https://img.shields.io/badge/Design_System-DESIGN.md-B45309?style=flat)](./DESIGN.md)
@@ -12,6 +13,9 @@
 A full-stack **Alumni Tracking System** built week by week for the **Web Programming (YBSB3001)** course at **Istanbul University, Department of Management Information Systems (Fall 2026)**, taught by **Assoc. Prof. Dr. Emre Akadal**.
 
 - **Author:** Ege Gürkan Atalay (`egegurkanatalay@ogr.iu.edu.tr`)
+- **Live Production App (Render.com):** 👉 **[`https://iu-mis-alumni-xxx5.onrender.com`](https://iu-mis-alumni-xxx5.onrender.com)**
+- **Live Swagger API Docs:** 👉 **[`https://iu-mis-alumni-xxx5.onrender.com/api/swagger`](https://iu-mis-alumni-xxx5.onrender.com/api/swagger)**
+- **Live Health Check (`PostgreSQL Connected`):** 👉 **[`https://iu-mis-alumni-xxx5.onrender.com/api/health`](https://iu-mis-alumni-xxx5.onrender.com/api/health)**
 - **Repository:** [`https://github.com/egegurata/alumni`](https://github.com/egegurata/alumni)
 - **Database Design Document (Source of Truth):** 👉 **[`ddd.md`](./ddd.md)**
 - **Brand Identity Guidelines:** 👉 **[`brand.md`](./brand.md)**
@@ -144,6 +148,13 @@ flowchart LR
 ---
 
 ## ☁️ Week 11: Live Production Deployment (Render.com · Coolify · Docker · CI/CD)
+
+### 🌐 Verified Live Production Endpoints (Render.com)
+- **Portal Home:** [https://iu-mis-alumni-xxx5.onrender.com/](https://iu-mis-alumni-xxx5.onrender.com/)
+- **Sign In / Admin Panel:** [https://iu-mis-alumni-xxx5.onrender.com/login](https://iu-mis-alumni-xxx5.onrender.com/login) · [https://iu-mis-alumni-xxx5.onrender.com/admin](https://iu-mis-alumni-xxx5.onrender.com/admin)
+- **Swagger UI (OpenAPI 3.0):** [https://iu-mis-alumni-xxx5.onrender.com/api/swagger](https://iu-mis-alumni-xxx5.onrender.com/api/swagger)
+- **Health & Database Probe:** [https://iu-mis-alumni-xxx5.onrender.com/api/health](https://iu-mis-alumni-xxx5.onrender.com/api/health) (`database: "connected"`)
+- **Outbound Services Status (`Mailtrap SMTP` + `Open-Meteo`):** [https://iu-mis-alumni-xxx5.onrender.com/api/services/status](https://iu-mis-alumni-xxx5.onrender.com/api/services/status)
 
 The application is hardened for zero-cost cloud production deployment with `trust proxy`, HTTPS-aware cookies, automatic SSL database negotiation (`models/db.js`), a non-destructive bootstrapper (`npm run bootstrap`), liveness/health probes (`/api/live`, `/api/health`), and GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
