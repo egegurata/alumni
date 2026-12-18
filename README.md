@@ -143,6 +143,27 @@ flowchart LR
 
 ---
 
+## ☁️ Week 11: Live Production Deployment (Render.com · Coolify · Docker · CI/CD)
+
+The application is hardened for zero-cost cloud production deployment with `trust proxy`, HTTPS-aware cookies, automatic SSL database negotiation (`models/db.js`), a non-destructive bootstrapper (`npm run bootstrap`), liveness/health probes (`/api/live`, `/api/health`), and GitHub Actions CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
+
+### Option 1: One-Click Deploy on Render.com (`docker-compose.yml` ➔ [`render.yaml`](./render.yaml))
+Our multi-container [`docker-compose.yml`](./docker-compose.yml) has been translated directly into a Render Infrastructure-as-Code Blueprint at **[`render.yaml`](./render.yaml)** (free Node.js web service + free managed PostgreSQL database `iu-mis-alumni-db` wired via `DATABASE_URL`):
+
+1. Click **Deploy to Render**: 👉 **[https://render.com/deploy?repo=https://github.com/egegurata/alumni](https://render.com/deploy?repo=https://github.com/egegurata/alumni)** (or open Render Dashboard ➔ **New +** ➔ **Blueprint** ➔ connect `egegurata/alumni`).
+2. Render automatically reads [`render.yaml`](./render.yaml), provisions the PostgreSQL database, generates `JWT_SECRET`, runs `npm run bootstrap && npm start`, and verifies `/api/health`.
+3. Optionally paste your Mailtrap (`MAIL_USER`, `MAIL_PASS`) and Cloudinary keys in the Render Environment tab.
+
+### Option 2: Self-Hosted PaaS Deploy on Coolify (`Project -> GitHub -> Repo -> Deploy`)
+1. Open Coolify Dashboard ➔ **Projects** ➔ **+ Add Project** (`IU-MIS-Alumni`) ➔ **+ New Resource** ➔ **Public Repository / GitHub App** (`https://github.com/egegurata/alumni`, branch `main`).
+2. Select **Docker Compose** (uses [`docker-compose.yml`](./docker-compose.yml) with `web` + `db` PostgreSQL 16 + `pgdata` volume) or **Dockerfile** (uses [`Dockerfile`](./Dockerfile) with built-in `HEALTHCHECK` on `/api/live`).
+3. Configure `JWT_SECRET`, `MAIL_USER`, and `MAIL_PASS` in Coolify Environment Variables and click **Deploy**.
+
+### Cloud Database Compatibility Note
+- Because our DBMS is **PostgreSQL 16** (chosen in Week 01), [`models/db.js`](./models/db.js) automatically enables TLS/SSL when connecting to **Render PostgreSQL**, **Neon**, **Supabase**, or any cloud `DATABASE_URL` with `DB_SSL=true`. *(Projects built on MySQL use **TiDB Cloud** as the free managed equivalent.)*
+
+---
+
 ## 🔌 Week 10: Layered Architecture (`Controller -> Service -> Provider`) & Outbound Services
 
 To keep vendor-specific SDKs and HTTP/SMTP calls isolated from Express controllers, all external integrations strictly follow the **3-tier layer flow**:

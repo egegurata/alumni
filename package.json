@@ -9,6 +9,7 @@
     "migrate": "node scripts/migrate.js",
     "seed": "node scripts/seed.js",
     "db:seed": "node scripts/seed.js",
+    "bootstrap": "node scripts/bootstrap.js",
     "test": "node --test"
   },
   "repository": {

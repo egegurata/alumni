@@ -64,7 +64,7 @@ function request(server, method, path, body = null, customHeaders = {}) {
   });
 }
 
-describe('Alumni Tracking System — Weeks 02 to 07 Verification Suite', () => {
+describe('Alumni Tracking System — Weeks 02 to 11 Verification Suite', () => {
   beforeEach(() => {
     User.resetInMemory();
     Announcement.resetInMemory();
@@ -614,6 +614,34 @@ describe('Alumni Tracking System — Weeks 02 to 07 Verification Suite', () => {
       assert.equal(weatherRes.status, 200);
       assert.equal(weatherRes.body.flow, 'ApiServiceController -> WeatherService -> OpenMeteoProvider');
       assert.equal(typeof weatherRes.body.weather.temperatureC, 'number');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('Week 11: Production Readiness — /api/live, /api/health, Security Headers, brand.md, DESIGN.md & render.yaml Blueprint', async () => {
+    const server = app.listen(0);
+    try {
+      const liveRes = await request(server, 'GET', '/api/live');
+      assert.equal(liveRes.status, 200);
+      assert.equal(liveRes.body.status, 'alive');
+      assert.equal(liveRes.headers['x-content-type-options'], 'nosniff');
+      assert.equal(liveRes.headers['x-frame-options'], 'SAMEORIGIN');
+      assert.equal(liveRes.headers['x-powered-by'], undefined);
+
+      const healthRes = await request(server, 'GET', '/api/health');
+      assert.equal(healthRes.status, 200);
+      assert.equal(healthRes.body.status, 'ok');
+      assert.ok(healthRes.body.database);
+
+      // Verify key documentation & deployment artifacts exist in repository root
+      const path = require('node:path');
+      const rootDir = path.join(__dirname, '..');
+      assert.equal(fs.existsSync(path.join(rootDir, 'brand.md')), true);
+      assert.equal(fs.existsSync(path.join(rootDir, 'DESIGN.md')), true);
+      assert.equal(fs.existsSync(path.join(rootDir, 'render.yaml')), true);
+      assert.equal(fs.existsSync(path.join(rootDir, 'scripts', 'bootstrap.js')), true);
+      assert.equal(fs.existsSync(path.join(rootDir, '.github', 'workflows', 'ci.yml')), true);
     } finally {
       server.close();
     }

@@ -10,22 +10,14 @@
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
-
-const envPath = path.join(__dirname, '..', '.env');
-if (fs.existsSync(envPath)) {
-  require('dotenv').config({ path: envPath });
-}
-
-const connectionString =
-  process.env.DATABASE_URL ||
-  `postgres://${process.env.POSTGRES_USER || 'alumni_user'}:${process.env.POSTGRES_PASSWORD || 'alumni_password'}@${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || 5432}/${process.env.POSTGRES_DB || 'alumni_db'}`;
+const { connectionString, getSslConfig } = require('../models/db');
 
 async function runMigrations() {
   console.log('==================================================');
   console.log('[MIGRATE] Alumni Tracking System — Migration Runner');
   console.log('==================================================');
 
-  const client = new Client({ connectionString, connectionTimeoutMillis: 3000 });
+  const client = new Client({ connectionString, ssl: getSslConfig(), connectionTimeoutMillis: 4000 });
 
   try {
     await client.connect();

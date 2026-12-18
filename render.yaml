@@ -1,0 +1,54 @@
+# =============================================================================
+# Render Blueprint (render.yaml) — Converted from docker-compose.yml (Week 11)
+# One-Click Live Deployment: https://render.com/deploy?repo=https://github.com/egegurata/alumni
+# =============================================================================
+
+services:
+  - type: web
+    name: iu-mis-alumni
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm install
+    startCommand: npm run bootstrap && npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_SSL
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: iu-mis-alumni-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: ADMIN_DEFAULT_PASSWORD
+        sync: false
+      - key: MAIL_HOST
+        value: sandbox.smtp.mailtrap.io
+      - key: MAIL_PORT
+        value: "2525"
+      - key: MAIL_USER
+        sync: false
+      - key: MAIL_PASS
+        sync: false
+      - key: MAIL_FROM
+        value: "IU MIS Alumni <no-reply@alumni.iu.edu.tr>"
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+
+databases:
+  - name: iu-mis-alumni-db
+    databaseName: alumni_db
+    user: alumni_user
+    plan: free
+    region: frankfurt

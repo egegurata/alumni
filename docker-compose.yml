@@ -7,13 +7,26 @@ services:
       - "${PORT:-3000}:3000"
     environment:
       - PORT=3000
-      - NODE_ENV=${NODE_ENV:-development}
+      - NODE_ENV=${NODE_ENV:-production}
       - POSTGRES_USER=${POSTGRES_USER:-alumni_user}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-alumni_password}
       - POSTGRES_DB=${POSTGRES_DB:-alumni_db}
       - DB_HOST=db
       - DB_PORT=5432
+      - DB_SSL=false
       - DATABASE_URL=postgres://${POSTGRES_USER:-alumni_user}:${POSTGRES_PASSWORD:-alumni_password}@db:5432/${POSTGRES_DB:-alumni_db}
+      - JWT_SECRET=${JWT_SECRET:-change_this_jwt_secret_in_production}
+      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-7d}
+      - ADMIN_DEFAULT_PASSWORD=${ADMIN_DEFAULT_PASSWORD:-Admin123!}
+      - MAIL_HOST=${MAIL_HOST:-sandbox.smtp.mailtrap.io}
+      - MAIL_PORT=${MAIL_PORT:-2525}
+      - MAIL_USER=${MAIL_USER:-}
+      - MAIL_PASS=${MAIL_PASS:-}
+      - MAIL_FROM=${MAIL_FROM:-IU MIS Alumni <no-reply@alumni.iu.edu.tr>}
+      - MAILTRAP_API_TOKEN=${MAILTRAP_API_TOKEN:-}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
     depends_on:
       db:
         condition: service_healthy

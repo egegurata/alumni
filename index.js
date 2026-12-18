@@ -24,7 +24,18 @@ if (fs.existsSync(envPath)) {
 }
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+
+// Week 11: Production reverse-proxy & HTTP security hardening (Render / Coolify)
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 
 // =============================================================================
 // Week 07 Task 3: Logger Middleware (Mounted first to log every request & duration)
@@ -103,12 +114,26 @@ app.use('/api/swagger', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 app.get('/api/swagger.json', (req, res) => res.status(200).json(swaggerDocument));
 
 // =============================================================================
-// Week 03 Task 1: GET /api/health answers JSON { "status": "ok", "uptime": ... }
+// Week 03 & Week 11: Health & Liveness Probes (/api/health, /api/live)
 // =============================================================================
-app.get(['/api/health', '/health'], (req, res) => {
+const { checkDatabaseConnection } = require('./models/db');
+
+app.get(['/api/live', '/live'], (req, res) => {
+  res.status(200).json({
+    status: 'alive',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get(['/api/health', '/health'], async (req, res) => {
+  const database = await checkDatabaseConnection();
   res.status(200).json({
     status: 'ok',
-    uptime: process.uptime()
+    uptime: process.uptime(),
+    environment: process.env.NODE_ENV || 'development',
+    database,
+    timestamp: new Date().toISOString()
   });
 });
 
@@ -252,8 +277,8 @@ app.use(notFoundGuardian);
 app.use(serverErrorGuardian);
 
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Alumni Tracking System running on http://localhost:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`Alumni Tracking System running on http://${HOST}:${PORT}`);
     console.log(`Swagger UI available at http://localhost:${PORT}/api/swagger`);
   });
 }
