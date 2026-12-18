@@ -6,6 +6,11 @@ const apiJobPosting = require('./apiJobPosting');
 const jobPosting = require('./jobPosting');
 const apiApplication = require('./apiApplication');
 const application = require('./application');
+const auth = require('./auth');
+const apiAuth = require('./apiAuth');
+const admin = require('./admin');
+const apiAdmin = require('./apiAdmin');
+const member = require('./member');
 
 module.exports = {
   apiUser,
@@ -15,5 +20,10 @@ module.exports = {
   apiJobPosting,
   jobPosting,
   apiApplication,
-  application
+  application,
+  auth,
+  apiAuth,
+  admin,
+  apiAdmin,
+  member
 };

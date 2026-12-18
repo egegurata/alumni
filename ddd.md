@@ -21,6 +21,7 @@
 6. [The Delete Rule Decision (`CASCADE` vs. `RESTRICT`)](#6-the-delete-rule-decision-cascade-vs-restrict)
 7. [Migrations, Factories & Idempotent Seeding Strategy](#7-migrations-factories--idempotent-seeding-strategy)
 8. [Middleware Pipeline, Error Guardians & Persistent Error Logs (`logs/error.logs`)](#8-middleware-pipeline-error-guardians--persistent-error-logs-logserrorlogs)
+9. [Users, Roles & Role-Based Access Control (RBAC — Week 09)](#9-users-roles--role-based-access-control-rbac--week-09)
 
 ---
 
@@ -59,8 +60,16 @@ erDiagram
         varchar(150) department "NOT NULL, DEFAULT 'Management Information Systems'"
         smallint graduation_year "NOT NULL, CHECK (1950..2100)"
         boolean is_alumni "NOT NULL, DEFAULT false"
+        varchar(20) role "NOT NULL, CHECK ('student','alumni','admin')"
+        varchar(255) password_hash "NULLABLE (bcryptjs hash, never exposed)"
+        boolean email_verified "NOT NULL, DEFAULT false"
+        varchar(255) verification_token "NULLABLE"
+        varchar(255) reset_password_token "NULLABLE"
+        timestamptz reset_password_expires "NULLABLE"
         varchar(150) company "NULLABLE"
         varchar(150) job_title "NULLABLE"
+        varchar(500) avatar_url "NULLABLE"
+        text bio "NULLABLE"
         timestamptz created_at "DEFAULT CURRENT_TIMESTAMP"
         timestamptz updated_at "DEFAULT CURRENT_TIMESTAMP"
     }
@@ -123,6 +132,14 @@ erDiagram
 | `department` | `VARCHAR(150)` | `NOT NULL, DEFAULT 'Management Information Systems'` | `department` | Academic department name. |
 | `graduation_year` | `SMALLINT` | `NOT NULL, CHECK (1950..2100)` | `graduationYear` | Integer between 1950 and 2100 (`400 Bad Request` otherwise). |
 | `is_alumni` | `BOOLEAN` | `NOT NULL, DEFAULT FALSE` | `isAlumni` | `true` for graduated alumni, `false` for current students. |
+| `role` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'student', CHECK ('student','alumni','admin')` | `role` | **RBAC system role.** Assigned `'admin'` for platform owner `egegurkanatalay@ogr.iu.edu.tr`. |
+| `password_hash` | `VARCHAR(255)` | `NULL` | *(internal only)* | Salted `bcryptjs` hash (cost 10). **Never returned in JSON/API responses.** |
+| `email_verified` | `BOOLEAN` | `NOT NULL, DEFAULT FALSE` | `emailVerified` | Set to `true` after clicking verification link sent via Mailtrap. |
+| `verification_token` | `VARCHAR(255)` | `NULL` | *(internal only)* | One-time hex token generated on registration. |
+| `reset_password_token` | `VARCHAR(255)` | `NULL` | *(internal only)* | One-time hex token generated on forgot-password request. |
+| `reset_password_expires` | `TIMESTAMPTZ` | `NULL` | *(internal only)* | Expiry timestamp (1 hour from issue). |
+| `avatar_url` | `VARCHAR(500)` | `NULL` | `avatarUrl` | Optional Cloudinary / external avatar URL. |
+| `bio` | `TEXT` | `NULL` | `bio` | Optional member profile biography. |
 | `company` | `VARCHAR(150)` | `NULL` | `company` | Current employer (optional). |
 | `job_title` | `VARCHAR(150)` | `NULL` | `jobTitle` | Current role/title (optional). |
 | `created_at` | `TIMESTAMPTZ` | `DEFAULT CURRENT_TIMESTAMP` | `created_at` | Creation timestamp. |
@@ -248,3 +265,28 @@ In **Week 07**, the Express request lifecycle is wrapped by a structured middlew
 | **[`middleware/serverErrorGuardian.js`](./middleware/serverErrorGuardian.js)** | **5xx Guardian Middleware.** 4-argument Express error handler `(err, req, res, next)`. Catches malformed JSON syntax errors (`400 Bad Request`) and unexpected `500–599` server errors, logs stack traces to [`logs/error.logs`](./logs/error.logs), and returns a safe structured response with `reason` without leaking internal stack traces in production. |
 | **[`middleware/fileLogger.js`](./middleware/fileLogger.js)** | Ensures the `logs/` folder exists and appends timestamped `4xx` and `5xx` error telemetry to [`logs/error.logs`](./logs/error.logs). |
 | **[`views/NotFoundView.js`](./views/NotFoundView.js) & [`public/404.html`](./public/404.html)** | Generic 404 HTML page served at `GET /404` (with HTTP status `404 Not Found`), displaying the invalid path and Guardian diagnostic `reason`. |
+
+---
+
+## 9. Users, Roles & Role-Based Access Control (RBAC — Week 09)
+
+Added via [`migrations/004_add_auth_and_roles.sql`](./migrations/004_add_auth_and_roles.sql) and enforced by [`middleware/authMiddleware.js`](./middleware/authMiddleware.js).
+
+### 9.1 System Roles
+| Role | Description | Seeded Example |
+| :--- | :--- | :--- |
+| **`guest`** *(unauthenticated)* | Public visitor with no JWT session cookie or Bearer token. | Any unauthenticated browser / Postman client |
+| **`student`** | Enrolled Istanbul University MIS undergraduate (`is_alumni = false`). | `can.ozturk@ogr.iu.edu.tr` |
+| **`alumni`** | Graduated MIS alumnus (`is_alumni = true`) able to publish career opportunities and review applicants. | `elif.kaya@alumni.iu.edu.tr`, `mert.aydin@alumni.iu.edu.tr` |
+| **`admin`** | Platform administrator with full governance access to `/admin` and `/api/admin/*`. | **Ege Gürkan Atalay** (`egegurkanatalay@ogr.iu.edu.tr`) |
+
+### 9.2 RBAC Access Matrix
+| Capability / Route | `guest` | `student` | `alumni` | `admin` |
+| :--- | :---: | :---: | :---: | :---: |
+| Home (`/`), About (`/about`), Public Job Board (`/jobs`), Announcements (`/announcements`) | ✅ | ✅ | ✅ | ✅ |
+| Register (`/register`, `/api/auth/register`) & Login (`/login`, `/api/auth/login`) | ✅ | — | — | — |
+| Personal Dashboard (`/dashboard`), Profile (`/profile`), My Applications (`/my-applications`) | ❌ (`302`/`401`) | ✅ | ✅ | ✅ |
+| My Job Postings (`/my-jobs`) | ❌ (`302`/`401`) | ✅ | ✅ | ✅ |
+| Admin Panel (`/admin`), Role Assignment (`POST /admin/users/:id/role`), Moderation | ❌ (`302`/`401`) | ❌ (`403`) | ❌ (`403`) | ✅ |
+| Admin Governance API (`GET /api/admin/overview`, `PATCH /api/admin/users/:id/role`) | ❌ (`401`) | ❌ (`403`) | ❌ (`403`) | ✅ |
+| Dynamic Navbar Items (`views/LayoutView.js`) | `Sign In`, `Register` | `Dashboard`, `Profile`, `My Applications`, `Sign Out` | + `My Jobs` | + **`Admin Panel`** badge |

@@ -1,7 +1,12 @@
 /**
  * Shared Editorial Layout Renderer — views/LayoutView.js
- * Week 08: Unified DESIGN.md layout shell for every web page
- * (Ready for Week 09 dynamic role-based navigation via `options.currentUser`)
+ * Week 08 (DESIGN.md) & Week 09 (Dynamic Navigation by User Role)
+ *
+ * Dynamic menu items by role:
+ * - Guest:   Home, Job Postings, Announcements, About, Swagger API, Sign In, Register
+ * - Student: Home, Dashboard, Directory, Jobs, Announcements, My Applications, Profile, Sign Out
+ * - Alumni:  Home, Dashboard, Directory, Jobs, My Jobs, Announcements, My Applications, Profile, Sign Out
+ * - Admin:   Home, Dashboard, Directory, Jobs, Announcements, Profile, [Admin Panel], Sign Out
  */
 
 function escapeHtml(str) {
@@ -21,28 +26,30 @@ function buildNavItems(currentUser, activePath = '') {
   if (!currentUser) {
     return `
       <a href="/" class="${isActive('/')}">Home</a>
-      <a href="/users" class="${isActive('/users')}">Directory</a>
-      <a href="/announcements" class="${isActive('/announcements')}">Announcements</a>
       <a href="/jobs" class="${isActive('/jobs')}">Job Postings</a>
-      <a href="/applications" class="${isActive('/applications')}">Applications</a>
-      <a href="/api/swagger">Swagger API</a>
+      <a href="/announcements" class="${isActive('/announcements')}">Announcements</a>
       <a href="/about" class="${isActive('/about')}">About</a>
+      <a href="/api/swagger">Swagger API</a>
+      <a href="/login" class="${isActive('/login')}">Sign In</a>
+      <a href="/register" class="nav-cta ${isActive('/register')}">Register</a>
     `;
   }
 
-  const role = currentUser.role || (currentUser.isAlumni ? 'alumni' : 'student');
+  const role = String(currentUser.role || (currentUser.isAlumni ? 'alumni' : 'student')).toLowerCase();
   const isAdmin = role === 'admin';
+  const isAlumni = role === 'alumni';
 
   return `
     <a href="/" class="${isActive('/')}">Home</a>
     <a href="/dashboard" class="${isActive('/dashboard')}">Dashboard</a>
     <a href="/users" class="${isActive('/users')}">Directory</a>
     <a href="/jobs" class="${isActive('/jobs')}">Jobs</a>
+    ${(isAlumni || isAdmin) ? `<a href="/my-jobs" class="${isActive('/my-jobs')}">My Jobs</a>` : ''}
     <a href="/announcements" class="${isActive('/announcements')}">Announcements</a>
     <a href="/my-applications" class="${isActive('/my-applications')}">My Applications</a>
     <a href="/profile" class="${isActive('/profile')}">Profile</a>
     ${isAdmin ? `<a href="/admin" class="nav-admin ${isActive('/admin')}">Admin Panel</a>` : ''}
-    <span class="nav-user-pill">
+    <span class="nav-user-pill" title="Signed in as ${escapeHtml(currentUser.email)}">
       ${escapeHtml(currentUser.name || currentUser.email)}
       <span class="nav-user-role role-${escapeHtml(role)}">${escapeHtml(role)}</span>
     </span>

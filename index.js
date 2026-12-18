@@ -1,18 +1,20 @@
 /**
  * Alumni Tracking System — Application Entry Point (index.js)
  * Built by Ege Gürkan Atalay (Department of MIS, Istanbul University)
- * Weeks 01–07
+ * Weeks 01–09
  */
 
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
+const cookieParser = require('cookie-parser');
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./swagger.json');
 const {
   loggerMiddleware,
   notFoundGuardian,
-  serverErrorGuardian
+  serverErrorGuardian,
+  attachUser
 } = require('./middleware');
 
 // Load .env if present
@@ -26,16 +28,19 @@ const PORT = process.env.PORT || 3000;
 
 // =============================================================================
 // Week 07 Task 3: Logger Middleware (Mounted first to log every request & duration)
-// Format: `12:20:30 POST /api/users 201 json 18ms`
 // =============================================================================
 app.use(loggerMiddleware);
 
-// Parse incoming JSON and URL-encoded form payloads
+// Parse incoming JSON, URL-encoded forms, and signed/HTTP-only cookies
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
-// Serve static assets from public/
-app.use(express.static(path.join(__dirname, 'public')));
+// Week 09 Task 4: Auth Middleware (attaches req.user & res.locals.currentUser for dynamic nav)
+app.use(attachUser);
+
+// Serve static assets from public/ (index: false so GET / renders dynamic role-based HomeView)
+app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // Configure MVC View Engine for HTML templates
 const UserView = require('./views/UserView');
@@ -43,6 +48,7 @@ const AnnouncementView = require('./views/AnnouncementView');
 const JobPostingView = require('./views/JobPostingView');
 const ApplicationView = require('./views/ApplicationView');
 const NotFoundView = require('./views/NotFoundView');
+const HomeView = require('./views/HomeView');
 
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'html');
@@ -55,16 +61,16 @@ app.engine('html', (filePath, options, callback) => {
       return callback(null, UserView.renderUserDetail(options.user || {}, options));
     }
     if (filePath.endsWith('userEdit.html')) {
-      return callback(null, UserView.renderUserEdit(options.user || {}));
+      return callback(null, UserView.renderUserEdit(options.user || {}, options));
     }
     if (filePath.endsWith('announcements.html')) {
       return callback(null, AnnouncementView.renderAnnouncements(options.announcements || [], options));
     }
     if (filePath.endsWith('announcementDetail.html')) {
-      return callback(null, AnnouncementView.renderAnnouncementDetail(options.announcement || {}));
+      return callback(null, AnnouncementView.renderAnnouncementDetail(options.announcement || {}, options));
     }
     if (filePath.endsWith('announcementEdit.html')) {
-      return callback(null, AnnouncementView.renderAnnouncementEdit(options.announcement || {}));
+      return callback(null, AnnouncementView.renderAnnouncementEdit(options.announcement || {}, options));
     }
     if (filePath.endsWith('jobs.html')) {
       return callback(null, JobPostingView.renderJobs(options.jobs || [], options));
@@ -73,7 +79,7 @@ app.engine('html', (filePath, options, callback) => {
       return callback(null, JobPostingView.renderJobDetail(options.job || {}, options));
     }
     if (filePath.endsWith('jobEdit.html')) {
-      return callback(null, JobPostingView.renderJobEdit(options.job || {}));
+      return callback(null, JobPostingView.renderJobEdit(options.job || {}, options));
     }
     if (filePath.endsWith('applications.html')) {
       return callback(null, ApplicationView.renderApplications(options.applications || [], options));
@@ -107,9 +113,7 @@ app.get(['/api/health', '/health'], (req, res) => {
 });
 
 // =============================================================================
-// Week 07 Task 5 & Task 7:
-// - Generic 404 Page (/404) target for redirected invalid web requests
-// - Diagnostic 5xx Guardian verification endpoint (/api/error-test)
+// Week 07 Task 5 & Task 7: Generic 404 Page & 5xx Diagnostic Probe
 // =============================================================================
 app.get(['/404', '/404.html'], (req, res) => {
   const requestedPath = req.query.path || req.query.from || '/404';
@@ -122,7 +126,8 @@ app.get(['/404', '/404.html'], (req, res) => {
   return res.status(404).render('404.html', {
     requestedPath,
     reason,
-    method: req.query.method || 'GET'
+    method: req.query.method || 'GET',
+    currentUser: req.user
   });
 });
 
@@ -138,33 +143,53 @@ app.get(['/api/error-test', '/error-test'], (req, res, next) => {
 });
 
 // =============================================================================
-// Week 02 Tasks: Routing — The Doors of the System
+// Week 02, 08 & 09: Home & About Pages (Dynamic Role-Based Navigation)
 // =============================================================================
+const { User, Announcement, JobPosting, Application } = require('./models');
 
-// Task 5: GET / -> temporary one-page home
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+app.get('/', async (req, res, next) => {
+  try {
+    const [users, jobs, announcements, applications] = await Promise.all([
+      User.findAll(),
+      JobPosting.findAll(),
+      Announcement.findAll(),
+      Application.findAll()
+    ]);
+
+    return res.status(200).send(
+      HomeView.renderHome({
+        currentUser: req.user,
+        success: req.query.success,
+        error: req.query.error,
+        stats: {
+          userCount: users.length,
+          jobCount: jobs.length,
+          announcementCount: announcements.length,
+          applicationCount: applications.length
+        }
+      })
+    );
+  } catch (err) {
+    return next(err);
+  }
 });
 
-// Task 6: GET /about -> static sub-page
 app.get('/about', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'about.html'));
+  return res.status(200).send(
+    HomeView.renderAbout({ currentUser: req.user })
+  );
 });
 
-// Task 2: GET /hello answers Hello, World!
+// Week 02 Utility Routes
 app.get('/hello', (req, res) => {
   res.status(200).send('Hello, World!');
 });
 
-// Task 3: GET /hello/{name}: /hello/Emre answers Hello, Emre!
 app.get('/hello/:name', (req, res) => {
   const { name } = req.params;
   res.status(200).send(`Hello, ${name}!`);
 });
 
-// Task 4: GET /sum/{a}/{b}: /sum/3/4 answers 7.
-// "A path segment is text. /sum/3/4 answering 34 means you added two strings.
-// Turn it into a number first, and decide what /sum/3/banana should answer." -> 400 Bad Request
 app.get('/sum/:a/:b', (req, res) => {
   const numA = Number(req.params.a);
   const numB = Number(req.params.b);
@@ -183,6 +208,21 @@ app.get('/sum/:a/:b', (req, res) => {
 });
 
 // =============================================================================
+// Week 09: Authentication, Authorization (RBAC), Admin Panel & Member Routes
+// =============================================================================
+const authRoutes = require('./routes/auth');
+const apiAuthRoutes = require('./routes/apiAuth');
+const adminRoutes = require('./routes/admin');
+const apiAdminRoutes = require('./routes/apiAdmin');
+const memberRoutes = require('./routes/member');
+
+app.use('/', authRoutes);
+app.use('/api/auth', apiAuthRoutes);
+app.use('/admin', adminRoutes);
+app.use('/api/admin', apiAdminRoutes);
+app.use('/', memberRoutes);
+
+// =============================================================================
 // Week 04–06 MVC Routes (API & Web View Controllers)
 // =============================================================================
 const apiUserRoutes = require('./routes/apiUser');
@@ -194,26 +234,17 @@ const jobPostingRoutes = require('./routes/jobPosting');
 const apiApplicationRoutes = require('./routes/apiApplication');
 const applicationRoutes = require('./routes/application');
 
-// Users (API & Web)
 app.use('/api/users', apiUserRoutes);
 app.use('/users', userRoutes);
-
-// Announcements (API & Web)
 app.use('/api/announcements', apiAnnouncementRoutes);
 app.use('/announcements', announcementRoutes);
-
-// Job Postings (API & Web)
 app.use('/api/jobs', apiJobPostingRoutes);
 app.use('/jobs', jobPostingRoutes);
-
-// Applications (API & Web)
 app.use('/api/applications', apiApplicationRoutes);
 app.use('/applications', applicationRoutes);
 
 // =============================================================================
 // Week 07 Task 4 & Task 5: Guardian Middlewares (Mounted after all routes)
-// 1. 404 Guardian Middleware: returns 404 with a reason (or redirects web requests to /404)
-// 2. 5xx Guardian Middleware: catches unexpected server errors and logs to logs/error.logs
 // =============================================================================
 app.use(notFoundGuardian);
 app.use(serverErrorGuardian);

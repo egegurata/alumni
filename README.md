@@ -143,6 +143,38 @@ flowchart LR
 
 ---
 
+## 🔐 Week 09: Authentication, Authorization (RBAC) & Admin Panel
+
+The platform implements stateless **JWT authentication** (`jsonwebtoken`) paired with **bcryptjs** password hashing, **HttpOnly** session cookies (`alumni_token`), and `Authorization: Bearer <token>` headers for API clients.
+
+### Roles & Permissions (Defined in [`ddd.md`](./ddd.md#9-users-roles--role-based-access-control-rbac--week-09))
+- **`guest`**: Public access to `/`, `/about`, `/jobs`, `/announcements`, `/login`, `/register`.
+- **`student` / `alumni`**: Full access to user-specific pages (`/dashboard`, `/profile`, `/my-jobs`, `/my-applications`, `/api/auth/me`).
+- **`admin`**: Full access to the **Admin Panel** (`/admin` and `/api/admin/*`) to manage user roles, moderate job postings, inspect `logs/error.logs`, and run outbound service tests.
+  - Seeded Admin Account: **`egegurkanatalay@ogr.iu.edu.tr`** (`role: 'admin'`, default password: `Admin123!`).
+  - Seeded Alumni Account: **`elif.kaya@alumni.iu.edu.tr`** (`role: 'alumni'`, default password: `Alumni123!`).
+
+### Auth Middleware ([`middleware/authMiddleware.js`](./middleware/authMiddleware.js))
+- `attachUser`: Decodes JWT from `alumni_token` cookie or `Authorization: Bearer` header on every request to power **dynamic role-based navigation** (`views/LayoutView.js`).
+- `requireAuth`: Blocks unauthenticated access (`401 Unauthorized` JSON for `/api/*`, `302 Redirect` to `/login?next=...` for browser requests).
+- `requireRole(...roles)` / `requireAdmin`: Enforces RBAC (`403 Forbidden` JSON for API, `403 Access Denied` HTML view for browser requests).
+
+### Auth, Member & Admin Routes
+| Method & Path | Access | Description |
+| :--- | :---: | :--- |
+| `GET` / `POST /register` & `POST /api/auth/register` | Public | Register a new `student` or `alumni` account with hashed password |
+| `GET` / `POST /login` & `POST /api/auth/login` | Public | Authenticate credentials and issue JWT cookie + Bearer token |
+| `POST /logout` & `POST /api/auth/logout` | Public | Clear session cookie |
+| `GET /api/auth/me` | Authenticated | Return current authenticated user profile |
+| `GET /dashboard` | Authenticated | Personal member dashboard (own jobs, own applications, announcements) |
+| `GET` / `POST /profile` | Authenticated | View and update personal profile & avatar |
+| `GET` / `POST /my-jobs` | Authenticated | View and publish job postings owned by the signed-in user |
+| `GET /my-applications` | Authenticated | Track personal job applications |
+| `GET /admin` | **Admin Only** | Admin Panel (KPIs, role assignment, job moderation, `logs/error.logs`) |
+| `GET /api/admin/overview` & `PATCH /api/admin/users/:id/role` | **Admin Only** | Programmatic admin governance endpoints |
+
+---
+
 ## 🎨 Week 08: Brand Identity & Editorial Design System
 
 - **Temporary Branch Workflow:** Created temporary branch `design-my-homepage` to prototype homepage layout direction, then returned cleanly to `main` to build the canonical design system.

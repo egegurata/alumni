@@ -428,4 +428,112 @@ describe('Alumni Tracking System — Weeks 02 to 07 Verification Suite', () => {
       server.close();
     }
   });
+
+  it('Week 09: Authentication, Authorization (RBAC), Admin Panel, Dynamic Role Navigation & User-Specific Pages', async () => {
+    const server = app.listen(0);
+    try {
+      // 1. Guest dynamic navigation & protected page redirects
+      const guestHome = await request(server, 'GET', '/');
+      assert.equal(guestHome.status, 200);
+      assert.match(guestHome.text, /Sign In/);
+      assert.match(guestHome.text, /Register/);
+      assert.doesNotMatch(guestHome.text, /Admin Panel<\/a>/);
+
+      const unauthDash = await request(server, 'GET', '/dashboard');
+      assert.equal(unauthDash.status, 302);
+      assert.match(unauthDash.headers.location, /^\/login/);
+
+      const unauthMe = await request(server, 'GET', '/api/auth/me');
+      assert.equal(unauthMe.status, 401);
+
+      // 2. Register a new student (attempting admin self-escalation must be blocked)
+      const regRes = await request(server, 'POST', '/api/auth/register', {
+        name: 'Selin Demir',
+        email: 'selin.demir@ogr.iu.edu.tr',
+        password: 'Password123!',
+        isAlumni: false,
+        role: 'admin'
+      });
+      assert.equal(regRes.status, 201);
+      assert.equal(regRes.body.user.role, 'student');
+      assert.equal(regRes.body.user.passwordHash, undefined);
+      const studentToken = regRes.body.token;
+      assert.ok(studentToken);
+
+      // 3. Authenticated student can access /api/auth/me and user-specific pages, sees student nav
+      const meRes = await request(server, 'GET', '/api/auth/me', null, {
+        Authorization: `Bearer ${studentToken}`
+      });
+      assert.equal(meRes.status, 200);
+      assert.equal(meRes.body.user.email, 'selin.demir@ogr.iu.edu.tr');
+
+      const studentDash = await request(server, 'GET', '/dashboard', null, {
+        Authorization: `Bearer ${studentToken}`
+      });
+      assert.equal(studentDash.status, 200);
+      assert.match(studentDash.text, /Welcome back, Selin Demir/);
+      assert.match(studentDash.text, /Sign Out/);
+      assert.doesNotMatch(studentDash.text, /class="nav-admin/);
+
+      const studentProfile = await request(server, 'GET', '/profile', null, {
+        Authorization: `Bearer ${studentToken}`
+      });
+      assert.equal(studentProfile.status, 200);
+
+      const studentApps = await request(server, 'GET', '/my-applications', null, {
+        Authorization: `Bearer ${studentToken}`
+      });
+      assert.equal(studentApps.status, 200);
+
+      // 4. Student is forbidden (403) from Admin Panel & Admin API
+      const studentAdminPage = await request(server, 'GET', '/admin', null, {
+        Authorization: `Bearer ${studentToken}`
+      });
+      assert.equal(studentAdminPage.status, 403);
+
+      const studentAdminApi = await request(server, 'GET', '/api/admin/overview', null, {
+        Authorization: `Bearer ${studentToken}`
+      });
+      assert.equal(studentAdminApi.status, 403);
+
+      // 5. Login as seeded Admin (Ege Gürkan Atalay) -> 200 & full Admin Panel access
+      const badLogin = await request(server, 'POST', '/api/auth/login', {
+        email: 'egegurkanatalay@ogr.iu.edu.tr',
+        password: 'WrongPassword'
+      });
+      assert.equal(badLogin.status, 401);
+
+      const adminLogin = await request(server, 'POST', '/api/auth/login', {
+        email: 'egegurkanatalay@ogr.iu.edu.tr',
+        password: process.env.ADMIN_DEFAULT_PASSWORD || 'Admin123!'
+      });
+      assert.equal(adminLogin.status, 200);
+      assert.equal(adminLogin.body.user.role, 'admin');
+      const adminToken = adminLogin.body.token;
+
+      const adminPage = await request(server, 'GET', '/admin', null, {
+        Authorization: `Bearer ${adminToken}`
+      });
+      assert.equal(adminPage.status, 200);
+      assert.match(adminPage.text, /Admin Control Panel/);
+      assert.match(adminPage.text, /class="nav-admin/);
+
+      // Admin promotes Selin Demir from student -> alumni via API
+      const promoteRes = await request(
+        server,
+        'PATCH',
+        `/api/admin/users/${regRes.body.user.id}/role`,
+        { role: 'alumni' },
+        { Authorization: `Bearer ${adminToken}` }
+      );
+      assert.equal(promoteRes.status, 200);
+      assert.equal(promoteRes.body.role, 'alumni');
+
+      // 6. Logout clears session cookie
+      const logoutRes = await request(server, 'POST', '/api/auth/logout');
+      assert.equal(logoutRes.status, 200);
+    } finally {
+      server.close();
+    }
+  });
 });

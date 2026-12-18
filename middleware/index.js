@@ -1,16 +1,18 @@
 /**
  * Middleware Aggregator — middleware/index.js
- * Week 07: Logger Middleware, 404 Guardian, 5xx Guardian, and Persistent Error Logger
+ * Week 07 & Week 09: Logger, Guardians, File Logger, and Auth/RBAC Middleware
  */
 
 const loggerMiddleware = require('./loggerMiddleware');
 const notFoundGuardian = require('./notFoundGuardian');
 const serverErrorGuardian = require('./serverErrorGuardian');
 const fileLogger = require('./fileLogger');
+const authMiddleware = require('./authMiddleware');
 
 module.exports = {
   loggerMiddleware,
   notFoundGuardian,
   serverErrorGuardian,
-  ...fileLogger
+  ...fileLogger,
+  ...authMiddleware
 };
