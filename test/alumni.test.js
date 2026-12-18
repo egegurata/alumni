@@ -536,4 +536,86 @@ describe('Alumni Tracking System — Weeks 02 to 07 Verification Suite', () => {
       server.close();
     }
   });
+
+  it('Week 10: Layered Architecture (Controller -> Service -> Provider), Mailtrap Admin Test, Register & Reset Password Emails, and External Services', async () => {
+    const server = app.listen(0);
+    try {
+      // 1. Register triggers MailService -> MailtrapProvider welcome/verification email
+      const regRes = await request(server, 'POST', '/api/auth/register', {
+        name: 'Kerem Yilmaz',
+        email: 'kerem.yilmaz@ogr.iu.edu.tr',
+        password: 'OldPassword123!',
+        isAlumni: false
+      });
+      assert.equal(regRes.status, 201);
+      assert.ok(regRes.body.emailDelivery);
+      assert.equal(regRes.body.emailDelivery.success, true);
+      assert.equal(regRes.body.emailDelivery.provider, 'MailtrapProvider');
+
+      // 2. Forgot Password triggers MailService -> MailtrapProvider reset email & Reset Password updates credentials
+      const forgotRes = await request(server, 'POST', '/api/auth/forgot-password', {
+        email: 'kerem.yilmaz@ogr.iu.edu.tr'
+      });
+      assert.equal(forgotRes.status, 200);
+      assert.ok(forgotRes.body.emailDelivery);
+      assert.equal(forgotRes.body.emailDelivery.success, true);
+      assert.ok(forgotRes.body.resetToken);
+
+      const resetRes = await request(server, 'POST', '/api/auth/reset-password', {
+        token: forgotRes.body.resetToken,
+        password: 'NewPassword456!'
+      });
+      assert.equal(resetRes.status, 200);
+
+      // Verify old password fails and new password succeeds
+      const oldLogin = await request(server, 'POST', '/api/auth/login', {
+        email: 'kerem.yilmaz@ogr.iu.edu.tr',
+        password: 'OldPassword123!'
+      });
+      assert.equal(oldLogin.status, 401);
+
+      const newLogin = await request(server, 'POST', '/api/auth/login', {
+        email: 'kerem.yilmaz@ogr.iu.edu.tr',
+        password: 'NewPassword456!'
+      });
+      assert.equal(newLogin.status, 200);
+
+      // 3. Admin Panel Mail Test (AdminController -> MailService -> MailtrapProvider)
+      const adminLogin = await request(server, 'POST', '/api/auth/login', {
+        email: 'egegurkanatalay@ogr.iu.edu.tr',
+        password: process.env.ADMIN_DEFAULT_PASSWORD || 'Admin123!'
+      });
+      const adminToken = adminLogin.body.token;
+
+      const mailTestRes = await request(
+        server,
+        'POST',
+        '/api/admin/mail-test',
+        {
+          to: 'egegurkanatalay@ogr.iu.edu.tr',
+          subject: 'Admin Diagnostic Test',
+          message: 'Verifying Mailtrap provider layer.'
+        },
+        { Authorization: `Bearer ${adminToken}` }
+      );
+      assert.equal(mailTestRes.status, 200);
+      assert.equal(mailTestRes.body.flow, 'AdminController -> MailService -> MailtrapProvider');
+      assert.equal(mailTestRes.body.delivery.success, true);
+
+      // 4. Additional Integrated External Services (WeatherService -> OpenMeteoProvider & MediaService -> CloudinaryProvider)
+      const servicesStatus = await request(server, 'GET', '/api/services/status');
+      assert.equal(servicesStatus.status, 200);
+      assert.equal(servicesStatus.body.architecture, 'Controller -> Service -> Provider');
+      assert.ok(servicesStatus.body.services.mailing);
+      assert.ok(servicesStatus.body.services.media);
+      assert.ok(servicesStatus.body.services.campusWeather);
+
+      const weatherRes = await request(server, 'GET', '/api/services/campus-weather');
+      assert.equal(weatherRes.status, 200);
+      assert.equal(weatherRes.body.flow, 'ApiServiceController -> WeatherService -> OpenMeteoProvider');
+      assert.equal(typeof weatherRes.body.weather.temperatureC, 'number');
+    } finally {
+      server.close();
+    }
+  });
 });

@@ -90,6 +90,73 @@ class ApiAuthController {
   static async me(req, res) {
     return res.status(200).json({ user: req.user });
   }
+
+  static async verifyEmail(req, res, next) {
+    try {
+      const token = (req.query && req.query.token) || (req.body && req.body.token);
+      const user = await User.verifyByToken(token);
+      if (!user) {
+        const reason = 'Verification token is invalid or has already been used.';
+        res.locals.errorReason = reason;
+        return res.status(400).json({ error: 'Invalid verification token', reason });
+      }
+      return res.status(200).json({ message: 'Email verified successfully', user });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static async forgotPassword(req, res, next) {
+    try {
+      const email = req.body && req.body.email ? String(req.body.email).trim() : '';
+      if (!email || !email.includes('@')) {
+        const reason = 'A valid email address is required to request a password reset.';
+        res.locals.errorReason = reason;
+        return res.status(400).json({ error: 'VALIDATION_ERROR: Valid email is required', reason });
+      }
+
+      const resetData = await User.createPasswordResetToken(email);
+      let emailDelivery = null;
+
+      if (resetData) {
+        const MailService = require('../services/MailService');
+        const baseUrl = `${req.protocol}://${req.get('host')}`;
+        emailDelivery = await MailService.sendPasswordResetEmail(resetData.user, resetData.token, baseUrl);
+      }
+
+      const responsePayload = {
+        message: 'If the email exists in our records, a password reset link has been sent via Mailtrap.',
+        emailDelivery
+      };
+      if (resetData && process.env.NODE_ENV !== 'production') {
+        responsePayload.resetToken = resetData.token;
+      }
+
+      return res.status(200).json(responsePayload);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static async resetPassword(req, res, next) {
+    try {
+      const { token, password } = req.body || {};
+      const updated = await User.resetPasswordByToken(token, password);
+      if (!updated) {
+        const reason = 'Password reset token is invalid or has expired.';
+        res.locals.errorReason = reason;
+        return res.status(400).json({ error: 'Invalid reset token', reason });
+      }
+      return res.status(200).json({ message: 'Password updated successfully', user: updated });
+    } catch (error) {
+      if (error.statusCode === 400) {
+        const reason = error.reason || error.message;
+        res.locals.errorReason = reason;
+        return res.status(400).json({ error: error.message, reason });
+      }
+      return next(error);
+    }
+  }
 }
 
 module.exports = ApiAuthController;

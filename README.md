@@ -143,6 +143,37 @@ flowchart LR
 
 ---
 
+## 🔌 Week 10: Layered Architecture (`Controller -> Service -> Provider`) & Outbound Services
+
+To keep vendor-specific SDKs and HTTP/SMTP calls isolated from Express controllers, all external integrations strictly follow the **3-tier layer flow**:
+
+```mermaid
+flowchart LR
+    Controller["Controller Layer (AuthController, AdminController, MemberController, ApiServiceController)"] --> Service["Service Layer (services/MailService.js, MediaService.js, WeatherService.js)"]
+    Service --> Provider["Provider Layer (providers/MailtrapProvider.js, CloudinaryProvider.js, OpenMeteoProvider.js)"]
+    Provider --> Mailtrap[("Mailtrap SMTP / API (mailtrap.io)")]
+    Provider --> Cloudinary[("Cloudinary Media API (cloudinary.com)")]
+    Provider --> OpenMeteo[("Open-Meteo Public API (api.open-meteo.com)")]
+```
+
+### Architectural Layers
+1. **Controller Layer (`controllers/`):** Parses HTTP requests, validates authentication/RBAC, calls the Service layer, and formats JSON/HTML responses. Never imports `nodemailer` or external API endpoints directly.
+2. **Service Layer (`services/`):** Encapsulates business orchestration and domain templates (`MailService`, `MediaService`, `WeatherService`).
+3. **Provider Layer (`providers/`):** Thin vendor adapters (`MailtrapProvider`, `CloudinaryProvider`, `OpenMeteoProvider`) that speak SMTP/REST to external platforms and handle graceful fallbacks when optional credentials are not yet set.
+
+### Outbound Services Integrated
+1. **Mailing (`MailService -> MailtrapProvider` — `mailtrap.io`):**
+   - Configured via `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` (or `MAILTRAP_API_TOKEN`) in `.env`.
+   - **Admin Mail Test Console:** Admins can test live email delivery directly inside `/admin` (`POST /admin/mail-test` & `POST /api/admin/mail-test`) and view recent delivery telemetry (`logs/mail.logs`).
+   - **Registration Welcome & Verification Email:** Automatically dispatched on `POST /register` and `POST /api/auth/register` with a verification link (`/verify-email?token=...`).
+   - **Password Reset Email:** Triggered via `/forgot-password` (`POST /forgot-password`, `POST /api/auth/forgot-password`) with a 1-hour secure hex token and reset form (`/reset-password?token=...`).
+2. **Cloud Media & Avatar Storage (`MediaService -> CloudinaryProvider` — `cloudinary.com`):**
+   - Powers user profile avatars on `/profile` (`GET /api/services/media-status`) with Cloudinary signed upload support and automatic DiceBear SVG initials fallback.
+3. **Live Campus Weather (`WeatherService -> OpenMeteoProvider` — `api.open-meteo.com`):**
+   - Free, keyless external REST API delivering real-time Istanbul University Beyazıt Campus weather on `/dashboard`, `/admin`, and `GET /api/services/campus-weather` (with 10-minute in-memory cache and offline fallback).
+
+---
+
 ## 🔐 Week 09: Authentication, Authorization (RBAC) & Admin Panel
 
 The platform implements stateless **JWT authentication** (`jsonwebtoken`) paired with **bcryptjs** password hashing, **HttpOnly** session cookies (`alumni_token`), and `Authorization: Bearer <token>` headers for API clients.

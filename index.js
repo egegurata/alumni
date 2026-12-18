@@ -215,11 +215,13 @@ const apiAuthRoutes = require('./routes/apiAuth');
 const adminRoutes = require('./routes/admin');
 const apiAdminRoutes = require('./routes/apiAdmin');
 const memberRoutes = require('./routes/member');
+const apiServiceRoutes = require('./routes/apiService');
 
 app.use('/', authRoutes);
 app.use('/api/auth', apiAuthRoutes);
 app.use('/admin', adminRoutes);
 app.use('/api/admin', apiAdminRoutes);
+app.use('/api/services', apiServiceRoutes);
 app.use('/', memberRoutes);
 
 // =============================================================================

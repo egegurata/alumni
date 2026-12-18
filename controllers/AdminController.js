@@ -131,6 +131,57 @@ class AdminController {
     }
   }
 
+  /**
+   * Week 10 Task 4: Admin Panel Mail Test (`AdminController -> MailService -> MailtrapProvider`)
+   */
+  static async sendMailTest(req, res, next) {
+    try {
+      const MailService = require('../services/MailService');
+      const { to, subject, message } = req.body || {};
+      const delivery = await MailService.sendAdminTestEmail({
+        to,
+        subject,
+        message,
+        triggeredBy: req.user ? req.user.email : 'Admin'
+      });
+
+      return res.redirect(
+        '/admin?success=' +
+          encodeURIComponent(`Test email dispatched to ${delivery.to} via ${delivery.mode} (ID: ${delivery.messageId}).`)
+      );
+    } catch (error) {
+      if (error.statusCode === 400) {
+        return res.redirect('/admin?error=' + encodeURIComponent(error.reason || error.message));
+      }
+      return next(error);
+    }
+  }
+
+  static async apiSendMailTest(req, res, next) {
+    try {
+      const MailService = require('../services/MailService');
+      const { to, subject, message } = req.body || {};
+      const delivery = await MailService.sendAdminTestEmail({
+        to,
+        subject,
+        message,
+        triggeredBy: req.user ? req.user.email : 'Admin'
+      });
+      return res.status(200).json({
+        message: 'Mailtrap diagnostic email dispatched',
+        flow: 'AdminController -> MailService -> MailtrapProvider',
+        delivery
+      });
+    } catch (error) {
+      if (error.statusCode === 400) {
+        const reason = error.reason || error.message;
+        res.locals.errorReason = reason;
+        return res.status(400).json({ error: error.message, reason });
+      }
+      return next(error);
+    }
+  }
+
   // API endpoints for Admin Governance
   static async apiGetOverview(req, res, next) {
     try {

@@ -62,3 +62,28 @@
 [2026-12-18T23:09:09.112Z] [02:09:09] [HTTP_403] GET /admin -> 403 (2ms) | Reason: Access denied: role 'student' does not have permission (required: admin).
 [2026-12-18T23:09:09.115Z] [02:09:09] [HTTP_403] GET /api/admin/overview -> 403 (1ms) | Reason: Access denied: role 'student' does not have permission (required: admin).
 [2026-12-18T23:09:09.117Z] [02:09:09] [HTTP_401] POST /api/auth/login -> 401 (58ms) | Reason: Invalid email or password.
+[2026-12-18T23:11:04.892Z] [02:11:04] [HTTP_400] GET /sum/3/banana -> 400 (1ms) | Reason: Both path segments must be valid numbers (received a='3', b='banana').
+[2026-12-18T23:11:04.920Z] [02:11:04] [HTTP_400] POST /api/users -> 400 (10ms) | Reason: A valid email address is required.
+[2026-12-18T23:11:04.933Z] [02:11:04] [HTTP_409] POST /api/users -> 409 (1ms) | Reason: Email 'ada@iu.edu.tr' is already registered.
+[2026-12-18T23:11:04.938Z] [02:11:04] [HTTP_404] PATCH /api/users/999 -> 404 (1ms) | Reason: Cannot partially update user because no user record exists with id 999.
+[2026-12-18T23:11:04.941Z] [02:11:04] [HTTP_404] DELETE /api/users/4 -> 404 (1ms) | Reason: Cannot delete user because no user record exists with id 4.
+[2026-12-18T23:11:04.959Z] [02:11:04] [HTTP_404] GET /api/users/999/jobs -> 404 (1ms) | Reason: Cannot list job postings because user with id 999 does not exist.
+[2026-12-18T23:11:04.961Z] [02:11:04] [HTTP_404] POST /api/users/999/jobs -> 404 (1ms) | Reason: Cannot create job posting because user with id 999 does not exist.
+[2026-12-18T23:11:04.968Z] [02:11:04] [HTTP_409] POST /api/jobs/2/applications -> 409 (2ms) | Reason: ALREADY_APPLIED: User 1 has already applied to job posting 2
+[2026-12-18T23:11:04.971Z] [02:11:04] [HTTP_404] POST /api/jobs/999/applications -> 404 (1ms) | Reason: JOB_NOT_FOUND: Job posting with id 999 not found
+[2026-12-18T23:11:04.973Z] [02:11:04] [HTTP_404] POST /api/jobs/2/applications -> 404 (1ms) | Reason: USER_NOT_FOUND: User with id 999 not found
+[2026-12-18T23:11:04.988Z] [02:11:04] [HTTP_404] GET /api/jobs/1 -> 404 (2ms) | Reason: No job posting exists with id 1.
+[2026-12-18T23:11:04.993Z] [02:11:04] [HTTP_400] POST /api/users/1/jobs -> 400 (1ms) | Reason: JobPosting rule violation: title is required and cannot be empty.
+[2026-12-18T23:11:04.995Z] [02:11:04] [HTTP_400] POST /api/users/1/jobs -> 400 (1ms) | Reason: JobPosting rule violation: title exceeds the maximum allowed length of 120 characters.
+[2026-12-18T23:11:05.000Z] [02:11:05] [HTTP_400] POST /api/users/1/jobs -> 400 (1ms) | Reason: JobPosting rule violation: company is required and cannot be empty.
+[2026-12-18T23:11:05.005Z] [02:11:05] [400_BAD_JSON] POST /api/users -> 400 (1ms) | Reason: Malformed JSON payload in request body. Please check quotes, commas, and braces.
+[2026-12-18T23:11:05.006Z] [02:11:05] [404_GUARDIAN] GET /api/nonexistent-route -> 404 (0ms) | Reason: API route 'GET /api/nonexistent-route' does not exist. Refer to /api/swagger for the list of valid endpoints.
+[2026-12-18T23:11:05.007Z] [02:11:05] [404_GUARDIAN] DELETE /api/users -> 404 (0ms) | Reason: HTTP DELETE on '/api/users' requires a target resource ID in the URL path (e.g., '/api/users/1').
+[2026-12-18T23:11:05.009Z] [02:11:05] [404_GUARDIAN] GET /api/user -> 404 (0ms) | Reason: Resource path '/api/user' is not registered (singular noun used). Did you mean '/api/users'?
+[2026-12-18T23:11:05.010Z] [02:11:05] [404_GUARDIAN] GET /this-web-page-does-not-exist -> 404 (0ms) | Reason: The requested page '/this-web-page-does-not-exist' does not exist in the Alumni Tracking System.
+[2026-12-18T23:11:05.013Z] [02:11:05] [5XX_GUARDIAN] GET /api/error-test?reason=Database+connection+timeout+simulation -> 500 (0ms) | Reason: Database connection timeout simulation | Stack: Error: Simulated unexpected server failure to verify the 5xx Guardian Middleware. <= at C:\Users\egegu\Desktop\Emre Hocanın Projesi\alumni\index.js:135:26 <= at Layer.handleRequest (C:\Users\egegu\Desktop\Emre Hocanın Projesi\alumni\node_modules\router\lib\layer.js:152:17) <= at next (C:\Users\egegu\Desktop\Emre Hocanın Projesi\alumni\node_modules\router\lib\route.js:157:13)
+[2026-12-18T23:11:05.024Z] [02:11:05] [HTTP_401] GET /api/auth/me -> 401 (0ms) | Reason: Authentication required. Please sign in or provide a valid Bearer token.
+[2026-12-18T23:11:05.111Z] [02:11:05] [HTTP_403] GET /admin -> 403 (1ms) | Reason: Access denied: role 'student' does not have permission (required: admin).
+[2026-12-18T23:11:05.113Z] [02:11:05] [HTTP_403] GET /api/admin/overview -> 403 (1ms) | Reason: Access denied: role 'student' does not have permission (required: admin).
+[2026-12-18T23:11:05.115Z] [02:11:05] [HTTP_401] POST /api/auth/login -> 401 (59ms) | Reason: Invalid email or password.
+[2026-12-18T23:11:05.375Z] [02:11:05] [HTTP_401] POST /api/auth/login -> 401 (59ms) | Reason: Invalid email or password.

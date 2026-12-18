@@ -1,6 +1,6 @@
 /**
  * Web Admin Panel Routes — routes/admin.js
- * Week 09: Protected by requireAuth + requireAdmin
+ * Week 09 (Governance) & Week 10 (Admin Mail Test Console)
  */
 
 const express = require('express');
@@ -15,5 +15,6 @@ router.post('/users/:id/role', AdminController.updateUserRole);
 router.post('/users/:id/delete', AdminController.deleteUser);
 router.post('/jobs/:id/status', AdminController.updateJobStatus);
 router.post('/jobs/:id/delete', AdminController.deleteJob);
+router.post('/mail-test', AdminController.sendMailTest);
 
 module.exports = router;

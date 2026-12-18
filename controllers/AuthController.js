@@ -137,6 +137,123 @@ class AuthController {
     clearAuthCookie(res);
     return res.redirect('/?success=' + encodeURIComponent('You have been signed out safely.'));
   }
+
+  static async verifyEmail(req, res, next) {
+    try {
+      const token = req.query.token;
+      const verifiedUser = await User.verifyByToken(token);
+      if (!verifiedUser) {
+        return res.status(400).send(
+          AuthView.renderLogin({
+            currentUser: req.user,
+            error: 'Verification link is invalid or has already been used.'
+          })
+        );
+      }
+      return res.redirect('/login?success=' + encodeURIComponent(`Email verified for ${verifiedUser.email}. You may now sign in.`));
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static getForgotPassword(req, res) {
+    return res.status(200).send(
+      AuthView.renderForgotPassword({
+        currentUser: req.user,
+        error: req.query.error,
+        success: req.query.success
+      })
+    );
+  }
+
+  static async postForgotPassword(req, res, next) {
+    try {
+      const email = req.body && req.body.email ? String(req.body.email).trim() : '';
+      if (!email || !email.includes('@')) {
+        return res.status(400).send(
+          AuthView.renderForgotPassword({
+            currentUser: req.user,
+            error: 'Please enter a valid registered email address.'
+          })
+        );
+      }
+
+      const resetData = await User.createPasswordResetToken(email);
+      if (resetData) {
+        const MailService = require('../services/MailService');
+        const baseUrl = `${req.protocol}://${req.get('host')}`;
+        await MailService.sendPasswordResetEmail(resetData.user, resetData.token, baseUrl);
+      }
+
+      return res.status(200).send(
+        AuthView.renderForgotPassword({
+          currentUser: req.user,
+          success: 'If that email address is registered, a password reset email has been dispatched via Mailtrap.'
+        })
+      );
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static getResetPassword(req, res) {
+    return res.status(200).send(
+      AuthView.renderResetPassword({
+        currentUser: req.user,
+        token: req.query.token || '',
+        error: req.query.error,
+        success: req.query.success
+      })
+    );
+  }
+
+  static async postResetPassword(req, res, next) {
+    try {
+      const { token, password, confirmPassword } = req.body || {};
+      if (!password || password.length < 6) {
+        return res.status(400).send(
+          AuthView.renderResetPassword({
+            currentUser: req.user,
+            token: token || '',
+            error: 'New password must be at least 6 characters long.'
+          })
+        );
+      }
+      if (confirmPassword !== undefined && password !== confirmPassword) {
+        return res.status(400).send(
+          AuthView.renderResetPassword({
+            currentUser: req.user,
+            token: token || '',
+            error: 'Passwords do not match.'
+          })
+        );
+      }
+
+      const updated = await User.resetPasswordByToken(token, password);
+      if (!updated) {
+        return res.status(400).send(
+          AuthView.renderResetPassword({
+            currentUser: req.user,
+            token: token || '',
+            error: 'Reset token is invalid or has expired.'
+          })
+        );
+      }
+
+      return res.redirect('/login?success=' + encodeURIComponent('Your password has been updated. Please sign in with your new password.'));
+    } catch (error) {
+      if (error.statusCode === 400) {
+        return res.status(400).send(
+          AuthView.renderResetPassword({
+            currentUser: req.user,
+            token: (req.body && req.body.token) || '',
+            error: error.reason || error.message
+          })
+        );
+      }
+      return next(error);
+    }
+  }
 }
 
 module.exports = AuthController;
